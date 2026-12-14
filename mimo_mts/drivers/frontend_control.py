@@ -157,11 +157,18 @@ class Ina239:
 
 
 class Hmc1122:
+    """
+    HMC1122 6-bit attenuator in serial mode, its LE on an MCP23 output. Write-only: the chip has no register
+    readback (SEROUT only passes the shifted-in bits on, 6 clocks later, for daisy chains, and is not wired back on the
+    slice), so get_db() returns the last value written by this object. At power-up the chip takes the state set by its
+    PUP1/PUP2 pins (31.5, 24, 16 or 0 dB) if LE is low, or by D0-D5 if LE is high (31.5 dB with D0-D5 grounded).
+    """
+
     def __init__(self, mcp: Mcp23, chip_id: int):
         """chip_id (3 - 7): which chip-select to enable on the MCP23"""
         self.mcp = mcp
         self.chip_id = chip_id
-        self.last_value = 0
+        self.last_value: int | None = None  # write-only chip: unknown until written
 
     def write_reg(self, value: int):
         """set attenuation value
@@ -171,7 +178,9 @@ class Hmc1122:
         self.mcp.spi_transaction(self.chip_id, self.last_value, 6)
 
     def get_db(self):
-        """returns the last written attenuation value in [dB]"""
+        """returns the last written attenuation value in [dB], NaN if never written"""
+        if self.last_value is None:
+            return float("nan")
         return ((~self.last_value) & 0x3F) / 2
 
     def set_db(self, value: float):
@@ -209,8 +218,8 @@ class Slice:
         self.mcp = Mcp23(self.regs)
         # Every slice always has 3x INA239 connected to the first 3 CS_N outputs of the MCP23
         self.sensors = [Ina239(self.mcp, chip_id, AVG=3) for chip_id in range(3)]
-        # On the other CS_N pins, there are 2x or 4x HMC1122, depending on the slice type.
-        # I will instantiate 4 here, for some slices the last 2 will not be connected.
+        # On the other CS_N pins, there are 2x (TX slice, 1 per DAC) or 4x (RX slice, 2 per ADC) HMC1122
+        # (FrontendControl.SLICE_CHANNELS). I will instantiate 4 here, for TX slices the last 2 will not be connected.
         self.attenuators = [Hmc1122(self.mcp, chip_id) for chip_id in (3, 4, 5, 6)]
 
     def is_present(self):
@@ -227,7 +236,10 @@ class FrontendControl(DefaultIP):
         Supports reading the IN239 sensors and setting the HMC1122 attenuation values
         for each of the 8 slices.
 
-        For example, set first attenuator on the 2nd slice to 3 dB:
+        For example, set the two attenuators of ADC7 to 20 and 2 dB (map in SLICE_CHANNELS):
+            self.set_attenuation("ADC", 7, 20, 2)
+
+        Set first attenuator on the 2nd slice to 3 dB:
             self.slices[1].attenuators[0].set_db(3.0)
 
         Read temperature of the 3rd slice:
@@ -242,42 +254,121 @@ class FrontendControl(DefaultIP):
 
         description["registers"] = self.json_dat["csr_registers"]
         super().__init__(description)
+        self.slices: list[Slice | None] = []
+        self.power_up()
 
+    # Rev0 interposer: the converter channels of each SPI slice, in the order of their attenuators (an RX channel has
+    # 2 HMC1122, chip selects 3-4 and 5-6 of the slice; a TX channel 1). The interposer reverses the order of the
+    # original table (doc/lbl208/als_llrf_mts_ffe.ipynb), on both sides: verified for ADC7 (DAC6 -> ADC7 loopback:
+    # slice 4 attenuators 0 and 1) and DAC6 (slice 0 attenuator 1) with tests/test_ffe_map.py; the other channels
+    # assume the same reversal.
+    # Rev1 has 1 attenuator per RX channel: change this map and ATT_PER_CHANNEL, the PV names stay the same.
+    SLICE_CHANNELS = {
+        0: ("DAC", (7, 6)),
+        1: ("DAC", (5, 4)),
+        2: ("DAC", (3, 2)),
+        3: ("DAC", (1, 0)),  # no SPI: its chip select is the power switch
+        4: ("ADC", (7, 6)),
+        5: ("ADC", (5, 4)),
+        6: ("ADC", (3, 2)),
+        7: ("ADC", (1, 0)),
+    }
+    ATT_PER_CHANNEL = {"ADC": 2, "DAC": 1}
+    TX_SLICES = (0, 1, 2)
+    RX_SLICES = (4, 5, 6, 7)
+    SPI_SLICES = TX_SLICES + RX_SLICES  # slice 3 has no SPI bus
+
+    @staticmethod
+    def slice_name(slice_id: int) -> str:
+        """The slice named by its converter pair, as on the Rev1 interposer, e.g. Slice_ADC_0_1."""
+        kind, chans = FrontendControl.SLICE_CHANNELS[slice_id]
+        return f"Slice_{kind}_{min(chans)}_{max(chans)}"
+
+    @staticmethod
+    def n_attenuators(slice_id: int) -> int:
+        """Attenuators connected on a slice: 2 on a TX slice, 4 on an RX slice."""
+        kind, chans = FrontendControl.SLICE_CHANNELS[slice_id]
+        return FrontendControl.ATT_PER_CHANNEL[kind] * len(chans)
+
+    @staticmethod
+    def channels(kind: str) -> list[int]:
+        """The ADCs or DACs (kind "ADC" or "DAC") with attenuators on an SPI slice, in ascending order."""
+        return sorted(
+            c for s in FrontendControl.SPI_SLICES for c in FrontendControl.SLICE_CHANNELS[s][1]
+            if FrontendControl.SLICE_CHANNELS[s][0] == kind
+        )  # fmt: skip
+
+    @staticmethod
+    def channel_attenuators(kind: str, channel: int) -> tuple[int, list[int]]:
+        """The SPI slice and the indices of its attenuators that act on ADC or DAC channel (in signal order)."""
+        for s in FrontendControl.SPI_SLICES:
+            k, chans = FrontendControl.SLICE_CHANNELS[s]
+            if k == kind and channel in chans:
+                n = FrontendControl.ATT_PER_CHANNEL[kind]
+                i = chans.index(channel)
+                return s, list(range(n * i, n * (i + 1)))
+        raise ValueError(f"{kind}{channel} has no attenuator on an SPI slice")
+
+    def set_attenuation(self, kind: str, channel: int, *db: float):
+        """
+        Set the attenuators of one channel in dB, e.g. set_attenuation("ADC", 7, 20, 2) for its attenuators 0 and 1;
+        a single value sets them all.
+        """
+        s, idx = self.channel_attenuators(kind, channel)
+        sl = self.slices[s]
+        assert sl is not None
+        values = db * len(idx) if len(db) == 1 else db
+        assert len(values) == len(idx), f"{kind}{channel} has {len(idx)} attenuators"
+        for i, v in zip(idx, values, strict=True):
+            sl.attenuators[i].set_db(v)
+
+    def power_up(self):
+        """
+        Switch the front end on and initialize every slice (IO expander, sensors), then set all attenuators to the
+        maximum. Called on overlay load; call it again after set_power(False), as the chips lose their settings.
+        """
         logger.info("Powering up and initializing analog frontend ...")
+        was_on = self.is_powered
         self.set_power(True)
-        time.sleep(100e-3)
+        # The HMC1122 latches its power-up state about 200 ms after power-up: write the attenuators after that, or
+        # the latch can override the write (and the readback, the last value written, would be wrong).
+        time.sleep(100e-3 if was_on else 300e-3)
 
         # We only have 7 slices actually, because Slice3_CS controls the power switch!
-        self.slices = []
-        for i in range(8):
-            if i == 3:
-                self.slices.append(None)
-            else:
-                self.slices.append(Slice(self.register_map, i))
+        self.slices = [None if i == 3 else Slice(self.register_map, i) for i in range(8)]
+        self.set_attenuation_max()
 
-        self.set_rx_attenuation_max()
-
-    RX_SLICES = (4, 5, 6, 7)
-
-    def set_rx_attenuation(self, db: float):
-        """
-        Set every attenuator of the present RX slices to db (0 to 31.5 in 0.5 dB steps). Per-ADC attenuation needs the
-        verified ADC-to-slice mapping (development plan, related open work).
-        """
-        present = [s for s in self.RX_SLICES if self.slices[s] is not None and self.slices[s].is_present()]
-        for s in present:
-            for att in self.slices[s].attenuators:
-                att.set_db(db)
-        logger.info("RX attenuators of slices %s set to %s dB", present, db)
+    def _set_slices_attenuation(self, slice_ids, db: float, side: str) -> list[int]:
+        """Set every connected attenuator of the present slices among slice_ids to db; returns the present slices."""
+        present = []
+        for s in slice_ids:
+            sl = self.slices[s]
+            if sl is not None and sl.is_present():
+                for att in sl.attenuators[: self.n_attenuators(s)]:
+                    att.set_db(db)
+                present.append(s)
+        logger.info("%s attenuators of slices %s set to %s dB", side, present, db)
         return present
 
-    def set_rx_attenuation_max(self):
+    def set_rx_attenuation(self, db: float) -> list[int]:
         """
-        Set every attenuator of the present RX slices to the maximum (31.5 dB). Called on every overlay load so the
-        receive path starts in a known, safe state (HMC1122 settings are write-only and the power-up state is not
-        guaranteed); lower the attenuation explicitly afterwards.
+        Set every attenuator of the present RX slices to db (0 to 31.5 in 0.5 dB steps). For one channel use
+        set_attenuation().
+        """
+        return self._set_slices_attenuation(self.RX_SLICES, db, "RX")
+
+    def set_tx_attenuation(self, db: float) -> list[int]:
+        """Set every attenuator of the present TX slices to db (0 to 31.5 in 0.5 dB steps)."""
+        return self._set_slices_attenuation(self.TX_SLICES, db, "TX")
+
+    def set_attenuation_max(self):
+        """
+        Set every attenuator of the present slices, RX and TX, to the maximum (31.5 dB). Called on every overlay load
+        and power-up so both paths start in a known, safe state (HMC1122 settings are write-only, and the power-up
+        state depends on the board: PUP pins or D0-D5); lower the attenuation explicitly afterwards.
         """
         self.set_rx_attenuation(31.5)
+        self.set_tx_attenuation(31.5)
 
     def set_power(self, value: bool):
         """when value is true, enables the power to the frontend
@@ -286,3 +377,8 @@ class FrontendControl(DefaultIP):
         chip-select signal low.
         """
         self.register_map.spi3_control.cs = not value
+
+    @property
+    def is_powered(self) -> bool:
+        """The power switch state (buck_en, driven by the inverted slice 3 chip select)."""
+        return not int(self.register_map.spi3_control.cs)

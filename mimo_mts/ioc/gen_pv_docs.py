@@ -94,6 +94,17 @@ class FakeWaveGen:
         pass
 
 
+class FakeFrontend:
+    """FrontendControl (ol.ffe) of the LBL208: powered, no slice answering, attenuators never written."""
+
+    is_powered = True
+
+    def __init__(self):
+        att = types.SimpleNamespace(get_db=lambda: float("nan"))
+        sl = types.SimpleNamespace(attenuators=[att] * 4, sensors=[], is_present=lambda: False)
+        self.slices = [None if i == 3 else sl for i in range(8)]
+
+
 class FakeOverlay:
     """The parts of MimoMtsOverlay that MimoMtsIoc reads while building its records."""
 
@@ -112,6 +123,7 @@ class FakeOverlay:
                     "dac_mixer_nco_freq_mhz", "dac_mixer_nco_nyquist", "dac_mixer_nco_phase"):  # fmt: skip
             setattr(self, key, mixer[key])
         self.adc_cal = FakeAdcCal(self.board.n_adcs)
+        self.ffe = FakeFrontend()  # only read by the IOC classes with the front end (FrontendIoc)
         self.dac_player = np.zeros(2048, dtype=np.int16)
         if ol_name in PER_DAC_GENERATORS:
             self.wave_gens = [FakeWaveGen() for _ in range(self.board.n_dacs)]
@@ -225,9 +237,24 @@ def parse_db(text, prefix):
 
 
 def pattern(name):
-    """Collapse channel numbers: ADC3 -> ADC{n}, DAC3 -> DAC{n}, chassis_fan_speed_2 -> chassis_fan_speed_{i}."""
+    """
+    Collapse channel numbers: ADC3 -> ADC{n}, DAC3 -> DAC{n}, chassis_fan_speed_2 -> chassis_fan_speed_{i}, and the
+    front-end Slice_ADC_0_1 -> Slice_{c}, att1 -> att{a}, sensor2 -> sensor{k}.
+    """
     name = re.sub(r"\b(ADC|DAC)\d+", r"\1{n}", name)
+    name = re.sub(r"\bSlice_(ADC|DAC)_\d+_\d+", "Slice_{c}", name)
+    name = re.sub(r"\batt\d+", "att{a}", name)
+    name = re.sub(r"\bsensor\d+", "sensor{k}", name)
     return re.sub(r"chassis_fan_speed_\d+", "chassis_fan_speed_{i}", name)
+
+
+def pattern_desc(text):
+    """The description of a pattern row: the same numbers collapsed as in pattern()."""
+    text = re.sub(r"\b(ADC|DAC)\d+", r"\1{n}", text)
+    text = re.sub(r"Chassis fan \d+", "Chassis fan {i}", text)
+    text = re.sub(r"\bSlice_(ADC|DAC)_\d+_\d+", "Slice_{c}", text)
+    text = re.sub(r"attenuator \d+", "attenuator {a}", text)
+    return re.sub(r"sensor \d+", "sensor {k}", text)
 
 
 GROUPS = [
@@ -239,6 +266,7 @@ GROUPS = [
     ("RFDC mixers", r"^rfdc_mixer:"),
     ("RF-ADC calibration", r"^adc_cal:"),
     ("Telemetry (LBL208)", r"^pmbus:"),
+    ("Analog front end (LBL208)", r"^ffe:"),
 ]
 
 
@@ -254,8 +282,7 @@ def render(builds):
                 row["classes"].append(b["cls"])
             row["count"][b["cls"]] = row["count"].get(b["cls"], 0) + 1
             if "{" in key:  # a generic description for the pattern
-                d = re.sub(r"\b(ADC|DAC)\d+", r"\1{n}", fields.get("DESC", ""))
-                row["fields"] = {**fields, "DESC": re.sub(r"Chassis fan \d+", "Chassis fan {i}", d)}
+                row["fields"] = {**fields, "DESC": pattern_desc(fields.get("DESC", ""))}
 
     out = [BEGIN, ""]
     out.append("### IOCs\n")
@@ -269,6 +296,10 @@ def render(builds):
     out.append("")
     out.append(
         "`{n}` is the ADC or DAC channel (0 to ADCs − 1 or DACs − 1 of the IOC), `{i}` the chassis fan (1, 2). "
+        "Front end: `{a}` is the attenuator of the channel (0–1 on an ADC, 0 on a DAC; ADC0–7, DAC2–7), `{c}` the "
+        "slice named by its converter pair as on the Rev1 interposer (`DAC_0_1` … `DAC_6_7`, `ADC_0_1` … `ADC_6_7`; "
+        "`Slice_DAC_0_1` has no SPI bus, as its chip select is the power enable: always absent, sensors NaN), `{k}` "
+        "its INA239 sensor (0–2). "
         "All names start with `$P:`. Every IOC also has the standard `devIocStats` records under `$P:ioc`."
     )
     out.append("")

@@ -2629,4 +2629,23 @@ for param, name in zip(params, widget_names):
     <height>30</height>
     <tooltip>Open dac_control.bob for $(P)</tooltip>
   </widget>
+  <widget type="action_button" version="3.0.0">
+    <name>Analog front end (LBL208)...</name>
+    <actions>
+      <action type="open_display">
+        <file>ffe.bob</file>
+        <macros>
+          <P>$(P)</P>
+        </macros>
+        <target>window</target>
+        <description>Analog front end (LBL208)...</description>
+      </action>
+    </actions>
+    <text>Analog front end (LBL208)...</text>
+    <x>850</x>
+    <y>465</y>
+    <width>290</width>
+    <height>30</height>
+    <tooltip>Open ffe.bob for $(P) (LBL208 IOCs only)</tooltip>
+  </widget>
 </display>

@@ -279,7 +279,7 @@ LMK/LMX readback check), so both boards keep one block design. `designs/LBL208/m
 Makefile and block design script with `BOARD = lbl208` and the LBL208 constraints (PL_SYSREF max input delay
 0.982 ns). `MIMO_5G_LBL208` (CLK104A `LMK04828_500M_CLKin0_DIST`, `LMX2594_5G`, 5.000 GSPS, MTS ADC target latency
 108; 106 on the ZCU208), IOC `Mimo5GLBL208` / `mimo-5g-lbl208-ioc`. No EVR (none of the MIMO overlays has one). The
-front end boots with the RX attenuators at 31.5 dB.
+front end boots with the RX attenuators at 31.5 dB (all attenuators, TX included, from item 15 on).
 
 *Verified Nov 2026* (WNS +0.029 ns at 500 MHz, +0.080 ns at 250 MHz: thin, watch it in CI): the only loopback is
 DAC6 → ADC7 through the 3 GHz filters, RX slice 4 attenuators 0/1 at 20/2 dB. `test_mimo5g.py` in RF mode
@@ -461,10 +461,33 @@ ADC-to-slice mapping is unverified (see Related open work).
    front-end mixin used by `AlsLlrfLBL208` and `Mimo5GLBL208`. `PVs.md` regenerated.
 2. A generated Phoebus page (`epics/gen_screens.py` → `ffe.bob`) with a button on `waveforms.bob`.
 3. Channel level, after verifying the mapping with the loopback cable on each channel: per-ADC and per-DAC
-   attenuation helpers in `FrontendControl` (map in the board configuration) and the matching PVs.
+   attenuation helpers in `FrontendControl` and the matching PVs (the helpers and PVs are in; the map is verified for
+   ADC7 only).
 
 **Done when** the attenuators and sensors of both LBL208 overlays are set and read from Phoebus, and (step 3) the
 per-channel attenuation is verified on every ADC.
+
+**In progress** (branch `feature/lbl208-ffe-ioc`): steps 1 and 2. `FrontendIoc` (`mimo_mts/ioc/frontend_ioc.py`), a base
+of `AlsLlrfLBL208` and `Mimo5GLBL208` (the ZCU208 builds of the same block designs also contain `frontend_control_axi`,
+so the PVs come with the IOC class): `ffe:power`, `ffe:rx_att`, the attenuators by converter channel,
+`ffe:ADC{n}:att{0,1}` (2 per ADC, 1 on Rev1) and `ffe:DAC{n}:att0`, with the last written value as RBV (NaN until
+written), and per slice, named by its converter pair as on the Rev1 interposer (`Slice_ADC_0_1`, ...), `present:RBV` and
+the INA239 readings (`sensor{k}:{voltage,current,temperature}`, scanned every 2 s, one slice at a time between other
+callbacks), `ffe:status`. The channel map is `FrontendControl.SLICE_CHANNELS` (also `set_attenuation("ADC", n, ...)`):
+an RX slice carries 2 ADCs with 2 attenuators each (pre/post filter), a TX slice 2 DACs with 1 each; the interposer
+reverses the order of the original table on both sides, verified for ADC7 (SPI slice 4, attenuators 0–1) and DAC6 (SPI
+slice 0, attenuator 1) with the DAC6 -> ADC7 loopback (`mimo_mts/tests/test_ffe_map.py`: with every attenuator at 10 dB,
+raising `ADC7:att0`, `ADC7:att1` or `DAC6:att0` by 10 dB lowers ADC7 by 9.5 dB, any other attenuator by 0.0 dB), assumed
+for the other channels; `test_ffe_map.py` checks the other pairs when the cable moves. `FrontendControl.power_up()`
+(overlay load, power on) re-initializes the slices and sets every attenuator, RX and TX, to 31.5 dB, after the chips'
+power-up latch (about 200 ms). `epics/ffe.bob` (generated), opened from `waveforms.bob`. LBL208 check (2026-12-14): IOC
+up, power, presence (the RX slices and `Slice_DAC_6_7`; the other TX slices not seated), sensors, attenuators by channel
+(`ADC7:att{0,1}`, `DAC6:att0`) as expected. The HMC1122 has no readback (RBV = last value written); the DAC6 attenuator,
+never written, appeared to be at 31.5 dB (writing 31.5 changed nothing, 15.5 raised the loopback), although its PUP pins
+are wired for the 16 dB state; that fits LE (an MCP23 output) being high at power-up, when D0–D5 set it.
+`test_ioc_dac.py --rf-mhz 3000 --pairs 6:7` 15/17: torn-read residual 3.5° on every read, CW step amplitude ratio 0.47
+(crosstalk of about −31 dB from the other DACs fits); the same at 2973 MHz with a weaker loopback. Open: the map of the
+other channels (step 3); the two test failures.
 
 ## 16. ALS LLRF at 5 GSPS
 

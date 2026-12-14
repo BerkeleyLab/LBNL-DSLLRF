@@ -10,6 +10,7 @@ from softioc import builder
 from mimo_mts.drivers.telemetry.max31785 import Max31785
 from mimo_mts.drivers.telemetry.mcrps_device import McrpsDevice
 from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc
+from mimo_mts.ioc.frontend_ioc import FrontendIoc
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ class AlsLlrfZCU208(MimoMtsIoc):
         self.llrf_register_map.pulse_length = 100
 
 
-class AlsLlrfLBL208(MimoMtsIoc):
+class AlsLlrfLBL208(FrontendIoc):
     def __init__(
         self, ol_name="ALS_LLRF_LBL208", with_pmbus=True, n_fans=2, pulse_per_rev=2, pmbus_poll_delay=1.0, **kwargs
     ):
@@ -264,7 +265,7 @@ class MimoZCU216(MimoMtsIoc):
         # self.drive_test_awg()
 
 
-class Mimo5GLBL208(Mimo5GZCU208):
+class Mimo5GLBL208(FrontendIoc, Mimo5GZCU208):
     """mimo_mts_5g on the LBL208 (CLK104A, analog front end at ol.ffe); the LBL208 runs the ZCU208 PYNQ image."""
 
     def __init__(self, **kwargs):
