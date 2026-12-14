@@ -24,8 +24,9 @@ values, lengths, shared waveform) is restored at the end, also after a failure.
 
     python3 mimo_mts/tests/test_ioc_dac.py [--prefix MIMO_5G_ZCU208] [--rf-mhz 200] [--channel 3] [--no-loopback]
 
-LBL208 (front end with 3 GHz filters, one loopback path DAC6 -> ADC7): set the attenuators of the path in the IOC
-shell first, e.g. ioc.ol.ffe.slices[4].attenuators[0].set_db(20); ioc.ol.ffe.slices[4].attenuators[1].set_db(2), then
+LBL208 (front end with 3 GHz filters, one loopback path DAC6 -> ADC7): set the RX attenuators of the path first
+(all attenuators boot at 31.5 dB; DAC6:att0 stays there), e.g.
+caput MIMO_5G_LBL208:ffe:ADC7:att0 20; caput MIMO_5G_LBL208:ffe:ADC7:att1 2, then
     python3 mimo_mts/tests/test_ioc_dac.py --prefix MIMO_5G_LBL208 --rf-mhz 3000 --pairs 6:7
 """
 

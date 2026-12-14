@@ -8,6 +8,8 @@ stages:
 # gets a second, merge-request pipeline for every push, duplicating the synthesis jobs.
 # Branch pipelines also keep `rules: changes:` relative to the previous push; in a
 # merge-request pipeline they compare against the whole MR diff and rebuild every overlay.
+# The first push of a new branch has no previous push (CI_COMMIT_BEFORE_SHA is all zeros) and GitLab
+# then treats every `changes:` as true, so the jobs below compare such a push with main instead.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -44,8 +46,13 @@ rtl_test:
   script:
     - make
   rules:
-    - changes:
-        - designs/ip/**/*
+    - if: $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"  # first push of a branch: compare with main
+      changes:
+        paths: &rtl_test_paths
+          - designs/ip/**/*
+        compare_to: refs/heads/main
+    - if: $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"
+      changes: *rtl_test_paths
 
 pv_docs:
   stage: test
@@ -57,10 +64,15 @@ pv_docs:
     # doc/PVs.md must match the PVs the IOC code creates
     - python -m mimo_mts.ioc.gen_pv_docs --check
   rules:
-    - changes:
-        - mimo_mts/**/*
-        - designs/ip/rtl/*.json
-        - pyproject.toml
+    - if: $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"  # first push of a branch: compare with main
+      changes:
+        paths: &pv_docs_paths
+          - mimo_mts/**/*
+          - designs/ip/rtl/*.json
+          - pyproject.toml
+        compare_to: refs/heads/main
+    - if: $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"
+      changes: *pv_docs_paths
 
 # ZCU216 overlays: built when their RTL, constraints, block design or Makefile change, and on every tag.
 bitfile_synthesis_zcu216:
@@ -76,11 +88,16 @@ bitfile_synthesis_zcu216:
       --junit designs/ZCU216/${OVERLAY}/_xilinx/${OVERLAY}_timing.xml || true
   rules:
     - if: $CI_COMMIT_TAG
-    - changes:
-        - designs/ip/rtl/*
-        - designs/ZCU216/*/*.xdc
-        - designs/ZCU216/*/*.tcl
-        - designs/ZCU216/*/Makefile
+    - if: $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"  # first push of a branch: compare with main
+      changes:
+        paths: &zcu216_paths
+          - designs/ip/rtl/*
+          - designs/ZCU216/*/*.xdc
+          - designs/ZCU216/*/*.tcl
+          - designs/ZCU216/*/Makefile
+        compare_to: refs/heads/main
+    - if: $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"
+      changes: *zcu216_paths
   artifacts:
     name: "$CI_JOB_NAME-$CI_COMMIT_REF_NAME"
     expire_in: 4 weeks
@@ -114,11 +131,16 @@ bitfile_synthesis_208:
       --junit designs/${BOARD}/${OVERLAY}/_xilinx/${OVERLAY}_timing.xml || true
   rules:
     - if: $CI_COMMIT_TAG
-    - changes:
-        - designs/ip/rtl/*
-        - designs/*208/*/*.xdc
-        - designs/*208/*/*.tcl
-        - designs/*208/*/Makefile
+    - if: $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"  # first push of a branch: compare with main
+      changes:
+        paths: &rfsoc208_paths
+          - designs/ip/rtl/*
+          - designs/*208/*/*.xdc
+          - designs/*208/*/*.tcl
+          - designs/*208/*/Makefile
+        compare_to: refs/heads/main
+    - if: $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"
+      changes: *rfsoc208_paths
   artifacts:
     name: "$CI_JOB_NAME-$CI_COMMIT_REF_NAME"
     expire_in: 4 weeks

@@ -530,7 +530,10 @@ class MimoMtsIoc:
             prefix + "file", initial_value=str(self.adc_cal_file), DESC=desc("Calibration file on the board")
         )
         self.pvs_in[prefix + "status"] = builder.longStringIn(
-            prefix + "status", initial_value=self.adc_cal_status, DESC=desc("Result of the last calibration action")
+            prefix + "status",
+            initial_value=self.adc_cal_status,
+            length=256,  # otherwise sized to the initial value, and a longer status raises
+            DESC=desc("Result of the last calibration action"),
         )
 
     def _adc_cal_action(self, action, ch=None):

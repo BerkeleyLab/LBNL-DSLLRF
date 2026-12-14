@@ -104,14 +104,14 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | IOC class | Entry point | Overlay | Prefix `$P` | ADCs / DACs | Records |
 |---|---|---|---|---|---|
 | `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 291 |
-| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 312 |
+| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 440 |
 | `MimoZCU208` | `mimo-zcu208-ioc` | `MIMO_ZCU208` | `MIMO_ZCU208` | 8 / 8 | 291 |
 | `Mimo5GZCU208` | `mimo-5g-zcu208-ioc` | `MIMO_5G_ZCU208` | `MIMO_5G_ZCU208` | 8 / 8 | 373 |
-| `Mimo5GLBL208` | `mimo-5g-lbl208-ioc` | `MIMO_5G_LBL208` | `MIMO_5G_LBL208` | 8 / 8 | 373 |
+| `Mimo5GLBL208` | `mimo-5g-lbl208-ioc` | `MIMO_5G_LBL208` | `MIMO_5G_LBL208` | 8 / 8 | 501 |
 | `MimoLBL208` | `mimo-lbl208-ioc` | `MIMO_LBL208` | `MIMO_LBL208` | 8 / 8 | 291 |
 | `MimoZCU216` | `mimo-zcu216-ioc` | `MIMO_ZCU216` | `MIMO_ZCU216` | 16 / 16 | 515 |
 
-`{n}` is the ADC or DAC channel (0 to ADCs − 1 or DACs − 1 of the IOC), `{i}` the chassis fan (1, 2). All names start with `$P:`. Every IOC also has the standard `devIocStats` records under `$P:ioc`.
+`{n}` is the ADC or DAC channel (0 to ADCs − 1 or DACs − 1 of the IOC), `{i}` the chassis fan (1, 2). Front end: `{a}` is the attenuator of the channel (0–1 on an ADC, 0 on a DAC; ADC0–7, DAC2–7), `{c}` the slice named by its converter pair as on the Rev1 interposer (`DAC_0_1` … `DAC_6_7`, `ADC_0_1` … `ADC_6_7`; `Slice_DAC_0_1` has no SPI bus, as its chip select is the power enable: always absent, sensors NaN), `{k}` its INA239 sensor (0–2). All names start with `$P:`. Every IOC also has the standard `devIocStats` records under `$P:ioc`.
 
 ### DAC waveforms, modes and CW
 
@@ -278,5 +278,22 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `pmbus:psu_vcap` | ai | Power supply bulk capacitor voltage | V | `AlsLlrfLBL208` |
 | `pmbus:psu_vin` | ai | Power supply AC input voltage | V | `AlsLlrfLBL208` |
 | `pmbus:psu_vout` | ai | Power supply output voltage | V | `AlsLlrfLBL208` |
+
+### Analog front end (LBL208)
+
+| PV | Type | Description | Units | IOCs |
+|---|---|---|---|---|
+| `ffe:ADC{n}:att{a}` | ao | ADC{n} attenuator {a} | dB | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:ADC{n}:att{a}:RBV` | ai | ADC{n} attenuator {a}, last written | dB | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:DAC{n}:att{a}` | ao | DAC{n} attenuator {a} | dB | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:DAC{n}:att{a}:RBV` | ai | DAC{n} attenuator {a}, last written | dB | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:Slice_{c}:present:RBV` | bi | Slice_{c} answers on its SPI bus |  | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:Slice_{c}:sensor{k}:current` | ai | Slice_{c} sensor {k} current | mA | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:Slice_{c}:sensor{k}:temperature` | ai | Slice_{c} sensor {k} temperature | degC | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:Slice_{c}:sensor{k}:voltage` | ai | Slice_{c} sensor {k} voltage | V | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:power` | bo | Front-end power, on: all atten. at max |  | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:power:RBV` | bi | Front-end power switch state |  | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:rx_att` | ao | All RX attenuators of present slices | dB | `AlsLlrfLBL208`, `Mimo5GLBL208` |
+| `ffe:status` | waveform | Result of the last front-end action |  | `AlsLlrfLBL208`, `Mimo5GLBL208` |
 
 <!-- END GENERATED PV TABLES -->

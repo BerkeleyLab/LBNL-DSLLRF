@@ -4,6 +4,7 @@ Generate the per-channel Phoebus pages opened from waveforms.bob (buttons in its
     dac_control.bob   per-DAC waveform length, mode, CW amplitude/phase and the common apply (per-DAC generator IOCs)
     rfdc_nco.bob      per-ADC and per-DAC NCO: RF frequency, phase, resulting NCO frequency and Nyquist zone
     llrf_loop.bob     amplitude and phase loop settings (rf_control registers) and measurements
+    ffe.bob           LBL208 analog front end: power, attenuators per slice, INA239 sensors (frontend_ioc.py)
 
     python3 epics/gen_screens.py                  # 8 ADCs / 8 DACs (ZCU208, LBL208)
     python3 epics/gen_screens.py --channels 16 --suffix _16   # e.g. ZCU216
@@ -350,6 +351,90 @@ def llrf_loop():
     return scr
 
 
+# FrontendControl.SLICE_CHANNELS (mimo_mts/drivers/frontend_control.py): slice -> (kind, channels in attenuator
+# order); 2 attenuators per ADC, 1 per DAC. Slice 3 has no SPI bus (its chip select is the front-end power enable).
+SLICE_CHANNELS = {
+    0: ("DAC", (7, 6)),
+    1: ("DAC", (5, 4)),
+    2: ("DAC", (3, 2)),
+    3: ("DAC", (1, 0)),
+    4: ("ADC", (7, 6)),
+    5: ("ADC", (5, 4)),
+    6: ("ADC", (3, 2)),
+    7: ("ADC", (1, 0)),
+}
+ATT_PER_CHANNEL = {"ADC": 2, "DAC": 1}
+NO_SPI_SLICE = 3
+NO_SPI_TEXT = "no SPI: chip select is the power enable"
+
+
+def slice_name(kind, chans):
+    return f"Slice_{kind}_{min(chans)}_{max(chans)}"
+
+
+def ffe():
+    scr = Screen("Analog front end", 1050)
+    scr.title("$(P) analog front end (LBL208)")
+    y = 50
+    scr.label("Power", 10, y, 60, bold=True)
+    scr.bool_button("$(P):ffe:power", 70, y, w=100, labels_from_pv=True)
+    scr.led("$(P):ffe:power:RBV", 180, y)
+    scr.label("All RX attenuators [dB]", 250, y, 180)
+    scr.entry("$(P):ffe:rx_att", 430, y, 80, 1, "$(pv_name): every attenuator of the present RX slices, 0-31.5 dB")
+    scr.label("Status", 540, y, 60)
+    scr.update("$(P):ffe:status", 600, y, 440)
+    scr.label(
+        "Attenuators by converter channel (2 per ADC, 1 per DAC; the channel-to-slice map is verified for ADC7 and "
+        "DAC6 only). They are write-only: the readback is the last value written (NaN until written). Switching the "
+        "power on (and the IOC start) re-initializes the slices and sets all attenuators to 31.5 dB.",
+        10, 90, 1030, 45,
+    )  # fmt: skip
+    channels = {kind: [] for kind in ATT_PER_CHANNEL}  # kind -> [(channel, slice name, has SPI)]
+    for s, (kind, chans) in SLICE_CHANNELS.items():
+        channels[kind] += [(c, slice_name(kind, chans), s != NO_SPI_SLICE) for c in chans]
+    y0 = 145
+    for kind, x0 in (("ADC", 10), ("DAC", 620)):
+        n_att = ATT_PER_CHANNEL[kind]
+        cols = [("Channel", x0, 70), ("Slice", x0 + 70, 130), ("present", x0 + 200, 70)]
+        cols += [(f"att{a} [dB]", x0 + 275 + 155 * a, 150) for a in range(n_att)]
+        y = table(scr, y0, cols)
+        for i, (c, sname, spi) in enumerate(sorted(channels[kind])):
+            yy = y + 38 * i
+            scr.label(f"{kind}{c}", x0, yy, 70, bold=True)
+            scr.label(sname, x0 + 70, yy, 130)
+            scr.led(f"$(P):ffe:{sname}:present:RBV", x0 + 220, yy)
+            if not spi:
+                scr.label("no SPI (power EN)", x0 + 275, yy, 150 * n_att + 5 * (n_att - 1))
+                continue
+            for a in range(n_att):
+                x = x0 + 275 + 155 * a
+                pv = f"$(P):ffe:{kind}{c}:att{a}"
+                scr.entry(pv, x, yy, 70, 1, "$(pv_name): 0-31.5 dB in 0.5 dB steps")
+                scr.update(f"{pv}:RBV", x + 75, yy, 70, 1)
+    y = y0 + 35 + 38 * max(len(v) for v in channels.values()) + 20
+    scr.label("INA239 sensors (read every 2 s; NaN when the slice is absent or the power off)", 10, y, 1030, bold=True)
+    cols = [("Slice", 10, 130)]
+    for k in range(3):
+        x = 150 + 290 * k
+        cols += [(f"sensor{k} [V]", x, 90), ("[mA]", x + 95, 90), ("[degC]", x + 190, 90)]
+    y = table(scr, y + 35, cols)
+    slices = sorted(SLICE_CHANNELS, key=lambda s: (SLICE_CHANNELS[s][0], min(SLICE_CHANNELS[s][1])))
+    for i, s in enumerate(slices):  # ADC slices first, then DAC
+        yy = y + 38 * i
+        sname = slice_name(*SLICE_CHANNELS[s])
+        scr.label(sname, 10, yy, 130, bold=True)
+        if s == NO_SPI_SLICE:
+            scr.label(NO_SPI_TEXT, 150, yy, 380)
+            continue
+        for k in range(3):
+            x = 150 + 290 * k
+            base = f"$(P):ffe:{sname}:sensor{k}"
+            scr.update(f"{base}:voltage", x, yy, 90, 3)
+            scr.update(f"{base}:current", x + 95, yy, 90, 1)
+            scr.update(f"{base}:temperature", x + 190, yy, 90, 1)
+    return scr
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate the per-channel Phoebus pages.")
     parser.add_argument("--channels", type=int, default=8, help="ADCs and DACs per board")
@@ -360,6 +445,7 @@ def main():
         ("dac_control", dac_control(args.channels)),
         ("rfdc_nco", rfdc_nco(args.channels)),
         ("llrf_loop", llrf_loop()),
+        ("ffe", ffe()),
     )
     for name, scr in screens:
         path = out / f"{name}{args.suffix}.bob"
