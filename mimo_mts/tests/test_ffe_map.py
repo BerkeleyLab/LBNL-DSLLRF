@@ -37,6 +37,31 @@ def find_att_pvs(chk, n_adc, n_dac):
     return [name for name, pv in pvs.items() if pv.wait_for_connection(timeout=1.0)]
 
 
+def save_state(chk, att_pvs, n_dac):
+    """What the front-end tests change: attenuators (last written), mixers, DAC enable, CW values."""
+    return {
+        "att": {name: chk.get(name + ":RBV") for name in att_pvs},
+        "rf": {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz:RBV") for c in ("dac", "adc")},
+        "dac_enable": int(chk.get("rf_control:dac_enable:RBV")),
+        "cw": {(n, k): chk.get(f"DAC{n}:cw:{k}") for n in range(n_dac) for k in ("amp", "phase")},
+    }
+
+
+def restore_state(chk, state, n_dac):
+    """
+    Restore save_state(); the DACs leave CW mode before the attenuators go back to their old values (31.5 dB for one
+    never written).
+    """
+    for (n, k), v in state["cw"].items():
+        chk.put(f"DAC{n}:cw:{k}", v)
+    set_modes(chk, n_dac, "single")
+    for name, v in state["att"].items():
+        chk.put(name, 31.5 if np.isnan(v) else v)  # never written: back to the maximum, as after power-up
+    for c, v in state["rf"].items():
+        chk.put(f"rfdc_mixer:{c}_rf_freq_mhz", v)
+    chk.put("rf_control:dac_enable", state["dac_enable"])
+
+
 def main():
     parser = argparse.ArgumentParser(description="Find the front-end attenuators of a DAC -> ADC loopback path.")
     parser.add_argument("--prefix", default="MIMO_5G_LBL208", help="IOC PV prefix (the overlay name)")
@@ -59,10 +84,8 @@ def main():
     adcs = list(range(n_adc))
     print(f"{args.prefix}: DAC{args.dac} -> ADC{args.adc} at {args.rf_mhz} MHz, {len(att_pvs)} attenuator PVs")
 
-    saved_att = {name: chk.get(name + ":RBV") for name in att_pvs}
-    saved_rf = {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz:RBV") for c in ("dac", "adc")}
-    saved_dac_enable = int(chk.get("rf_control:dac_enable:RBV"))
-    saved_cw = {(n, k): chk.get(f"DAC{n}:cw:{k}") for n in range(n_dac) for k in ("amp", "phase")}
+    state = save_state(chk, att_pvs, n_dac)
+    saved_dac_enable = state["dac_enable"]
     ok = False
     try:
         for c in ("dac", "adc"):
@@ -103,15 +126,7 @@ def main():
         print(f"[{'PASS' if ok else 'FAIL'}] attenuators of DAC{args.dac} -> ADC{args.adc} match the map")
     finally:
         print("  restoring the IOC state")
-        for (n, k), v in saved_cw.items():
-            chk.put(f"DAC{n}:cw:{k}", v)
-        set_modes(chk, n_dac, "single")
-        for name, v in saved_att.items():
-            if not np.isnan(v):
-                chk.put(name, v)
-        for c, v in saved_rf.items():
-            chk.put(f"rfdc_mixer:{c}_rf_freq_mhz", v)
-        chk.put("rf_control:dac_enable", saved_dac_enable)
+        restore_state(chk, state, n_dac)
     return 0 if ok else 1
 
 
