@@ -4,7 +4,7 @@
 include ../../../dir_list.mk
 
 IP       = ip
-GEN_ARGS = --io axis --n-in 1 --samp-in 16 --samp-out 16 --f-dsp-hz 250000000 \
+GEN_ARGS = --io axis --n-in 1 --samp-in 16 --samp-out 16 --f-dsp-hz 250e6 \
            --bedrock $(abspath $(BEDROCK_DIR))
 
 COCOTB_TOPLEVEL      = llrf_core_ip
