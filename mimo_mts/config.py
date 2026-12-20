@@ -342,3 +342,29 @@ ol_configs = {
         "board": lbl208,
     },
 }
+
+# als_llrf_core_mts (uspas_llrf plan step 19e, pilot): als_llrf_mts with its LLRF block built on llrf_core_ip from
+# uspas_llrf (designs/<BOARD>/als_llrf_core_mts); IOCs in mimo_mts/ioc/core_iocs.py. Its converters run at 5 GS/s
+# with 10x decimation and interpolation, so the LLRF block still sees 500 MS/s IQ.
+for _board in ("LBL208", "ZCU208"):
+    _als = ol_configs[f"ALS_LLRF_{_board}"]
+    ol_configs[f"ALS_LLRF_CORE_{_board}"] = {
+        **_als,
+        "bitfile_name": files(overlays).joinpath(f"{_board.lower()}/als_llrf_core_mts.bit"),
+        "sampling_rate_hz": {"adc": 5.0e9, "dac": 5.0e9},
+        "clk104_tcs": {
+            **_als["clk104_tcs"],
+            "lmxadc_tcs": files(clk104).joinpath("LMX2594_5G.tcs"),
+            "lmxdac_tcs": files(clk104).joinpath("LMX2594_5G.tcs"),
+        },
+        # MTS target latencies in converter samples, multiples of the 10x factor. The LBL208's minimums are ADC 100
+        # and DAC 400 (the same on two loads); the targets keep a margin.
+        "rfdc": {
+            **_als["rfdc"],
+            "adc_decimation_factor": 10,
+            "dac_interpolation_factor": 10,
+            "mts": {"mts_adc_target_latency": 130, "mts_dac_target_latency": 420},
+        },
+        # the front-panel menu (drivers/fp_gui.py) uses axil_llrf's PV names, which the core's IOC does not have
+        "front_panel_gui": False,
+    }

@@ -1,0 +1,136 @@
+"""
+IOCs of als_llrf_core_mts, the pilot of uspas_llrf's llrf_core_ip in pynq_llrf (uspas_llrf plan step 19e): the ALS
+LLRF IOCs with the LLRF block's registers moved to the core's register map (designs/ip/rtl/axil_llrf_core.json).
+
+The rf_control:* PVs are the core's registers by their names (rf_control:loop0_amp_setpoint, rf_control:wave_trig_sel,
+...), and rf_control:ff_length is the feed-forward table's length. The drive is off at boot: turn it on with
+rf_control:soft_drive0_enable. trigger:rate_hz sets rf_control:int_trigger_period.
+
+The PV prefix is ALS_LLRF_<BOARD>, that of the ALS LLRF IOCs these replace (ALS_LLRF_CORE_<BOARD>, the overlay's
+name, would also make the longest record names exceed EPICS's 60 characters).
+
+Run on the board (no entry point while this is a pilot):
+
+    sudo -E python -m mimo_mts.ioc.core_iocs lbl208
+"""
+
+import argparse
+import logging
+
+from mimo_mts.drivers.llrf_core import LlrfCore
+from mimo_mts.ioc.app_iocs import AlsLlrfLBL208, AlsLlrfZCU208
+from mimo_mts.ioc.base_ioc import MimoMtsIoc
+
+logger = logging.getLogger(__name__)
+
+# wave_trig_sel values (uspas_llrf_core.model.llrf_core.WaveTrigSel)
+TRIG_INT, TRIG_EXT, TRIG_SOFT, TRIG_EVR, TRIG_ALWAYS, TRIG_MIXED = range(6)
+
+
+class CoreRegisterMap:
+    """
+    The IOC's llrf_register_map for the core: each attribute reads or writes the register of that name through
+    LlrfCore.read_reg()/write_reg(), with the register's width and sign. MimoMtsIoc.on_update_name() writes the
+    rf_control:* PVs as 32-bit two's complement; that is decoded here for the signed registers. The registers are read
+    in address order, so the read of the dsp status bank's slot 0, which takes its snapshot, comes before the others.
+    """
+
+    def __init__(self, core: LlrfCore):
+        object.__setattr__(self, "_core", core)
+
+    def __getattr__(self, name):
+        core = object.__getattribute__(self, "_core")
+        if name not in core.regs:
+            raise AttributeError(name)
+        return core.read_reg(name)
+
+    def __setattr__(self, name, value):
+        if name not in self._core.regs:
+            raise AttributeError(name)
+        value = int(value)
+        if self._core.regs[name]["signed"] and value >= 1 << 31:
+            value -= 1 << 32
+        self._core.write_reg(name, value)
+
+
+class LlrfCoreIoc(MimoMtsIoc):
+    """
+    Base, before an ALS LLRF IOC class, for als_llrf_core_mts. TRIG_SEL is the boot trigger source. PULSE_LENGTH is the
+    boot pulse, in cycles of the 4 ns DSP clock, of both the loop's drive and the feed-forward table (pulse_length of
+    the ALS LLRF IOCs).
+    """
+
+    TRIG_SEL = TRIG_INT
+    PULSE_LENGTH = 100
+
+    def init_rf_control(self):
+        core = self.ol.rf_control
+        assert isinstance(core, LlrfCore), f"{type(self).__name__} needs als_llrf_core_mts (axil_llrf_core)"
+        self.llrf_register_map = r = CoreRegisterMap(core)
+        core.boot()
+        r.soft_drive0_enable = 0  # drive off at boot; turn it on with rf_control:soft_drive0_enable
+        r.soft_drive1_enable = 0
+        r.wave_trig_sel = self.TRIG_SEL
+        r.int_trigger_period = 125_000_000  # 2 Hz
+        r.trigger_delay = 0
+        # open loop at 50% of the maximum RF amplitude, pulsed
+        r.loop0_amp_setpoint = int(32767 / core.tx_gain / 2)
+        r.loop0_phs_setpoint = 0
+        r.drv0_pulse_mode = 1
+        r.loop0_pulse_start = 0
+        r.loop0_pulse_high_len = self.PULSE_LENGTH
+        r.ff_length = self.PULSE_LENGTH
+
+    def _trig_rate_hz(self):
+        period = int(self.llrf_register_map.int_trigger_period)
+        return self.dsp_clk_hz / period if period > 0 else 0.0
+
+    def _set_trig_rate(self, rate_hz):
+        period = int(round(self.dsp_clk_hz / rate_hz)) if rate_hz > 0 else 0
+        period = min(period, 2**32 - 1)
+        self.llrf_register_map.int_trigger_period = period
+        self.pvs_out["rf_control:int_trigger_period"].set(period, process=False)
+        self.pvs_in["trigger:rate_hz:RBV"].set(self._trig_rate_hz())
+        logger.info("Internal trigger rate %s Hz -> int_trigger_period %d cycles", rate_hz, period)
+
+    def _restart_adc_tiles_muted(self):
+        """restart_adc_tiles() with the drive off (soft_drive0_enable, which also stops the feed-forward table)."""
+        r = self.llrf_register_map
+        enabled = int(r.soft_drive0_enable)
+        r.soft_drive0_enable = 0
+        try:
+            self.ol.restart_adc_tiles()
+        finally:
+            r.soft_drive0_enable = enabled
+
+
+class AlsLlrfCoreZCU208(LlrfCoreIoc, AlsLlrfZCU208):
+    def __init__(self, **kwargs):
+        kwargs.setdefault("ol_name", "ALS_LLRF_CORE_ZCU208")
+        kwargs.setdefault("prefix", "ALS_LLRF_ZCU208")
+        super().__init__(**kwargs)
+
+
+class AlsLlrfCoreLBL208(LlrfCoreIoc, AlsLlrfLBL208):
+    TRIG_SEL = TRIG_EVR  # as AlsLlrfLBL208
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("ol_name", "ALS_LLRF_CORE_LBL208")
+        kwargs.setdefault("prefix", "ALS_LLRF_LBL208")
+        super().__init__(**kwargs)
+
+
+IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="ALS LLRF IOC on als_llrf_core_mts (llrf_core_ip pilot)")
+    parser.add_argument("board", choices=sorted(IOCS))
+    parser.add_argument("-d", "--debug", action="store_true", help="Enable debug logging")
+    args = parser.parse_args()
+    ioc = IOCS[args.board](log_level=logging.DEBUG if args.debug else logging.INFO)
+    ioc.run_ioc()
+
+
+if __name__ == "__main__":
+    main()
