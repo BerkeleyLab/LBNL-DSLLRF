@@ -8,7 +8,7 @@ first steps and open questions. Update this file as items progress; repository c
 |---|---|---|---|
 | 1 | Upgrade cocotb to 2.1 | – | small |
 | 2 | 5 GSPS with a waveform generator per DAC channel — done (optional: DDR4-backed records) | – | large |
-| 3 | LLRF logic in the MIMO overlays (closed-loop pulsed and CW) | 2 (DAC path) | medium |
+| 3 | `llrf_mts_5g`: the LLRF core at 5 GSPS, decimation 20, with `wave_gen`/`wave_cap` | 2, 16 (core pilot) | large |
 | 4 | Upgrade to PYNQ 4.0 (Vivado 2025.2) | – | large |
 | 5 | Partial reconfiguration of the LLRF logic | 3, 4 | large |
 | 6 | Complete EPICS PV reference (`PVs.md`) — done | – | small |
@@ -25,8 +25,7 @@ first steps and open questions. Update this file as items progress; repository c
 
 Next in line: the LBL208 front end in the IOC and Phoebus (15), then the ADC calibration reruns (9) on both
 boards, now including 5 GSPS. Their 5 GSPS spur measurements decide how the ALS LLRF application moves to 5 GSPS
-(16, the route the calibration findings recommend; item 3 keeps the alternative of the LLRF DSP in the
-direct-sampling MIMO overlays). Items 4 and 5 both change the Vivado flow; doing the tool upgrade first avoids
+(16, the route the calibration findings recommend). Item 3, `llrf_mts_5g`, follows the core pilot of item 16. Items 4 and 5 both change the Vivado flow; doing the tool upgrade first avoids
 building the DFX flow twice. Items 2, 3, 5 and 16 add PVs: regenerate `PVs.md` with them.
 
 ## 1. Upgrade cocotb to 2.1
@@ -148,28 +147,59 @@ clock enable with 89 % routing delay (WNS -0.057 ns, 54 endpoints).
 all ADC channels without lost samples, with MTS working, and an IOC (or notebook) loads the waveforms without stalling
 the CPU.
 
-## 3. LLRF logic in the MIMO overlays (closed-loop pulsed and CW)
+## 3. `llrf_mts_5g`: the LLRF core at 5 GSPS, decimation 20
 
-**State.** Only `als_llrf_mts` (ZCU208, LBL208) contains `axil_llrf` (RF control + `llrf_dsp`: amplitude/phase loops,
-interpolator, averager). The `mimo_mts*` overlays have `axil_rf_control` with `dac_streamer` or the waveform generator
-and no feedback DSP. The ALS overlays run the RFDC with decimation/interpolation 8 (500 MSPS, 250 MHz DSP clock); the
-MIMO overlays sample directly (decimation 1).
+**State.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
+and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
+`mimo_mts*` overlays have per-DAC generators and banked captures, and no feedback DSP. The `uspas_llrf` core
+(`llrf_core_ip`) is piloted in `als_llrf_core_mts`, at 5 GS/s with decimation and interpolation 10 (item 16): timing
+met on both boards with uspas_llrf D46.
+
+**Goal.** `llrf_mts_5g`, a new overlay named after `mimo_mts_5g`: the LLRF core at 5 GS/s with decimation and
+interpolation 20, with the EVR, UI board and front end (LBL208) of `als_llrf_mts`. Decisions (2026-12-18):
+
+- All ADC and DAC channels run the RFDC at 5 GS/s with decimation and interpolation 20 (NCO mixing in the RFDC):
+  250 MS/s I/Q, one sample per 250 MHz clock. The core takes that stream directly; its input averager and output
+  interpolator pass samples through at one sample per beat. The converter fabric clock can be the DSP clock, which
+  removes the clock converters and the 500 MHz DAC interface (the pilot's worst path) from these paths. Usable
+  bandwidth about ±100 MHz around the carrier.
+- `wave_gen` and `wave_cap` stay, as in `mimo_mts_5g`, for the long full-rate records the core cannot hold: the
+  ALS pulses are up to 30 µs (7500 samples at 250 MS/s), but the core's signal buffers are 2K deep (8.2 µs;
+  `MAP_SIG_BUF_AW` 11, no generator option, and the register map has no room for 8K windows of 20 buffers). The
+  core is used as generated, unchanged. The core's own buffers (`adcN_i/q_buf`, `drvN_i/q_buf`, `circle_data`)
+  remain available for short records and the long CIC-decimated ones. Behind decimation 20 `wave_cap` records the
+  same 250 MS/s I/Q stream, `wave_gen` plays 250 MS/s I/Q waveforms (test stimulus, chirps, noise).
+- The channels each loop uses are chosen at run time by index registers. On the ADC side the core already has them
+  (`loop0_adc_chan`, `loop1_adc_chan`, `prl_adc_chan` select among its `--n-in` inputs), so the core is generated
+  with all 8 ADC streams as inputs. The ALS LLRF needs at most 2 DACs, one per core drive: each drive goes to a
+  DAC chosen by register; the other DACs carry only their `wave_gen`.
 
 **Steps.**
-- Decide the DSP data path for direct sampling: decimate in the RFDC for the LLRF channels as in ALS, or add a
-  fabric down-converter in front of `llrf_dsp`.
-- Add the LLRF hierarchy to the MIMO block designs (ZCU208, LBL208, ZCU216), and the matching `ol_configs` entries
-  and IOC classes.
-- CW mode: `llrf_dsp` already drives continuously when `pulse_enable = 0` (`llrf_dsp.v:165`; pulsed when 1, gated
-  by `pulse_length`). Bring this to the MIMO overlays with the LLRF logic, expose the mode as an IOC PV (today only
-  set in `init_rf_control()`), and add a CW case to `test_axil_llrf.py`.
-- Keep ADC interleaving calibration frozen in CW and pulsed operation (see MR !37).
+- Generate the core for one I/Q sample per beat in and out with `--n-in 8`; check its resources with 8 inputs and
+  its throughput at 250 MS/s.
+- `wave_gen`/`wave_cap` at 250 MS/s I/Q on the 2 DACs and 8 ADCs the LLRF uses (from `mimo_mts_5g`, one sample per
+  clock, no width conversion), sized for 30 µs plus margin (8K samples); check the URAM budget (the pilot's
+  adc_capture/dac_streamer use 72 of 80, the banked `wave_cap` is the replacement).
+- Each DAC is driven by its `wave_gen` plus the selected core drive (the adder of `als_llrf_mts`).
+- The drive-to-DAC multiplexer, in this repository's wrapper (`axil_llrf_core.v`; the shell's `tx_chain` only
+  pairs a Zest's two lanes and is not in the generated IP): a `dac_src[n]` register per DAC (0 none, 1 drive 0,
+  2 drive 1) and an adder with the DAC's `wave_gen`, at 250 MS/s; cocotb test in `designs/ip/tb/`, registers in
+  the wrapper's JSON, driver property and IOC PVs per DAC. Hardware: drive 0 to DAC6, seen on ADC7 through the
+  loopback, then to another DAC. Offer the design to uspas_llrf's shell afterwards (their session decides).
+- Block design `designs/{ZCU208,LBL208}/llrf_mts_5g`: from `als_llrf_core_mts` (core, EVR (GTY), UI board, front
+  end and their timing constraints), with the per-DAC `wave_gen` and banked `wave_cap` of `mimo_mts_5g` in place of its capture and streamer blocks, the RFDC at decimation and
+  interpolation 20 with the fabric at 250 MHz and the ADC and DAC streams connected to the core.
+- Clocking: `LMX2594_5G.tcs`; MTS target latencies measured on hardware.
+- Software: `ol_configs` (`LLRF_5G_{ZCU208,LBL208}`), the `LlrfCore` driver with the routing registers and the
+  short waveforms from the core's buffers and long ones from `wave_cap`, IOC
+  classes and PVs (regenerate `PVs.md`), Phoebus pages.
+- CW mode as well as pulsed. Keep the ADC interleaving calibration frozen in both (MR !37).
 
-**Done when** a MIMO overlay closes the amplitude/phase loop in pulsed and CW mode on hardware.
+The closed-loop tests that the pilot (item 16) left out move here: the PI clear per pulse, the feed-forward tables
+and the closed loop itself (the pilot's core input is ADC0, which has no RF on the LBL208 loopback).
 
-For the ALS application alone, item 16 (the ALS overlays at Fs = 10·f_ref with decimation 10) is the smaller step:
-the DSP keeps its 500 MSPS input. This item stays the route for closed-loop control next to the per-DAC generators
-and banked captures of `mimo_mts_5g`.
+**Done when** `llrf_mts_5g` closes the amplitude and phase loops in pulsed and CW mode on both boards, with the loop
+channels chosen by register.
 
 ## 4. Upgrade to PYNQ 4.0
 
@@ -497,8 +527,14 @@ interleaving errors sit 125 and 250 MHz from the carrier instead of on it
 then has no remaining user (Related open work).
 
 **Approach.** `als_llrf_mts` with the RFDC at decimation and interpolation 10 instead of 8: the DSP still gets
-499.64 MSPS, so `llrf_dsp`, the PL clocks and the IOC timing stay as they are. The alternative, `llrf_dsp` behind a
-fabric down-converter in `mimo_mts_5g` (item 3), is larger and only needed with the per-DAC generators.
+499.64 MSPS, so `llrf_dsp`, the PL clocks and the IOC timing stay as they are. Item 3 (`llrf_mts_5g`,
+decimation 20) follows with the per-DAC `wave_gen`/`wave_cap`.
+
+**State (2026-12-18).** `als_llrf_core_mts` (branch `llrf-core-pilot`, uspas_llrf plan step 19e) is
+`als_llrf_mts` at 5 GS/s with decimation and interpolation 10 and the LLRF block replaced by the uspas_llrf core.
+Timing met on ZCU208 (+0.105 ns) and LBL208 (+0.002 ns, the DAC broadcast to tile 3). LBL208 hardware, open loop
+through the DAC6 to ADC7 loopback: drive, pulse length, amplitude and phase setpoints and the D44 clamp as expected,
+captures clean; MTS minimums ADC 100, DAC 400 samples. Closed loop moves to item 3.
 
 **Steps.**
 - Confirm the spur positions at 5 GSPS on hardware (item 9) first.
@@ -514,7 +550,7 @@ fabric down-converter in `mimo_mts_5g` (item 3), is larger and only needed with 
 
 - The 4 GSPS ZCU208 `mimo_mts` overlay is no longer built by CI (production overlays: ZCU208 and LBL208 `mimo_mts_5g`
   and `als_llrf_mts`, ZCU216 `mimo_mts`). It becomes
-  obsolete once the LLRF application runs at 5 GSPS (item 16, or item 3 in `mimo_mts_5g`); its design directory
+  obsolete once the LLRF application runs at 5 GSPS (item 16, or item 3, `llrf_mts_5g`); its design directory
   stays.
 - ADC calibration, longer term: pilot-tone injection (one spare DAC, splitter, a coupler per phase-critical ADC)
   for training at boot (item 9 covers the reruns).

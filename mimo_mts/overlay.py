@@ -15,6 +15,7 @@ from mimo_mts.drivers.adc_calibration import AdcCalibration
 from mimo_mts.drivers.clocktreeMTS import ClockTreeMTS
 from mimo_mts.drivers.evr import EVR
 from mimo_mts.drivers.frontend_control import FrontendControl
+from mimo_mts.drivers.llrf_core import LlrfCore
 from mimo_mts.drivers.rf_control import RfControl
 from mimo_mts.drivers.ui_board import UiBoard
 from mimo_mts.drivers.wave_gen import WaveGen
@@ -22,7 +23,7 @@ from mimo_mts.utils.config_clk104 import CLK104Config
 from mimo_mts.utils.config_si570 import SI570
 
 logger = logging.getLogger(__name__)
-__all__ = ("EVR", "ClockTreeMTS", "FrontendControl", "RfControl", "UiBoard", "WaveGen")
+__all__ = ("EVR", "ClockTreeMTS", "FrontendControl", "LlrfCore", "RfControl", "UiBoard", "WaveGen")
 
 
 class MimoMtsOverlay(Overlay):

@@ -34,7 +34,7 @@ class MimoMtsIoc:
         logger.setLevel(self.log_level)
         self.ol_name = ol_name = kwargs.get("ol_name", "MIMO_ZCU208")
         self.prefix = kwargs.get("prefix", ol_name)
-        self.ioc_name = ol_name + ":ioc"
+        self.ioc_name = self.prefix + ":ioc"  # devIocStats records, under the IOC prefix
         self.ol: MimoMtsOverlay = self._load_overlay(kwargs.get("ol"))
         self.adc_cal_file = Path(kwargs.get("adc_cal_file", DEFAULT_CAL_FILE))
         self.adc_cal_status = "not initialized"

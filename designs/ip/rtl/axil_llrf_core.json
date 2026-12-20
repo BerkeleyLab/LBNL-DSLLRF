@@ -1,0 +1,1069 @@
+{
+  "__metadata__": {
+    "generator": "designs/ip/axil_llrf_core/gen_regmap.py",
+    "core": {
+      "command": "uspas-llrf-core gen --prefix ulc_ --io axis --n-in 1 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock bedrock",
+      "version": "0.1.0",
+      "design": "core_only",
+      "design_sha256": "98d2cdcd5e7ad49536cffce6ef297ca891e9da82005997e14a4e2958a49873ad"
+    },
+    "boot_config": {
+      "DSP_CLK_CYCLE": 4.0,
+      "LO_AMP": 74840,
+      "NUM_DDS": 4,
+      "DEN_DDS": 23,
+      "TX_NUM_DDS": 2,
+      "TX_DEN_DDS": 23,
+      "TX_SECOND_NYQUIST": false,
+      "TX_AFE_SPECTRAL_FLIP": false,
+      "CIC_BASE_PERIOD": 23,
+      "CIC_SHIFT_BASE": 7,
+      "INLK_SHIFT_BASE": 11,
+      "INLK_SHIFT_ADD": 0,
+      "PRL_ADC_CHAN": 0,
+      "LOOP0_ADC_CHAN": 0,
+      "LOOP1_ADC_CHAN": 0,
+      "DAC_DRIVE_SEL": 0,
+      "DRV0_PULSE_MODE": 0,
+      "DRV1_PULSE_MODE": 0,
+      "SLOW_SNAP_CIC": true,
+      "EVCODE": 5
+    },
+    "snapshot": {
+      "register": "evr_live_ts_lo",
+      "words": 16
+    }
+  },
+  "rf_pwr_hi": {
+    "address_offset": 4,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_hi",
+    "width": 10,
+    "signed": false
+  },
+  "rf_pwr_lo": {
+    "address_offset": 8,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_lo",
+    "width": 10,
+    "signed": false
+  },
+  "rf_pwr_status": {
+    "address_offset": 12,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_status",
+    "width": 10,
+    "signed": false
+  },
+  "rf_pwr_first_fault_status": {
+    "address_offset": 16,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_first_fault_status",
+    "width": 10,
+    "signed": false
+  },
+  "rf_pwr_latch": {
+    "address_offset": 20,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_latch",
+    "width": 10,
+    "signed": false
+  },
+  "rf_pwr_permit_sum": {
+    "address_offset": 24,
+    "size": 32,
+    "access": "read-only",
+    "description": "rf_pwr_permit_sum",
+    "width": 1,
+    "signed": false
+  },
+  "arc_permit_raw": {
+    "address_offset": 28,
+    "size": 32,
+    "access": "read-only",
+    "description": "arc_permit_raw",
+    "width": 3,
+    "signed": false
+  },
+  "arc_permit_latch": {
+    "address_offset": 32,
+    "size": 32,
+    "access": "read-only",
+    "description": "arc_permit_latch",
+    "width": 3,
+    "signed": false
+  },
+  "arc_permit_sum": {
+    "address_offset": 36,
+    "size": 32,
+    "access": "read-only",
+    "description": "arc_permit_sum",
+    "width": 1,
+    "signed": false
+  },
+  "loop0_amp_err": {
+    "address_offset": 40,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop0_amp_err",
+    "width": 15,
+    "signed": true
+  },
+  "loop0_phs_err": {
+    "address_offset": 44,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop0_phs_err",
+    "width": 15,
+    "signed": true
+  },
+  "loop1_amp_err": {
+    "address_offset": 48,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop1_amp_err",
+    "width": 15,
+    "signed": true
+  },
+  "loop1_phs_err": {
+    "address_offset": 52,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop1_phs_err",
+    "width": 15,
+    "signed": true
+  },
+  "arc_testing": {
+    "address_offset": 84,
+    "size": 32,
+    "access": "read-only",
+    "description": "arc_testing",
+    "width": 1,
+    "signed": false
+  },
+  "evr_live_ts_lo": {
+    "address_offset": 128,
+    "size": 32,
+    "access": "read-only",
+    "description": "evr_live_ts_lo",
+    "width": 32,
+    "signed": false,
+    "snapshot": true
+  },
+  "evr_live_ts_hi": {
+    "address_offset": 132,
+    "size": 32,
+    "access": "read-only",
+    "description": "evr_live_ts_hi",
+    "width": 32,
+    "signed": false,
+    "snapshot": true
+  },
+  "loop0_amp_setpoint_mod": {
+    "address_offset": 136,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop0_amp_setpoint_mod",
+    "width": 18,
+    "signed": true,
+    "snapshot": true
+  },
+  "loop0_phs_setpoint_mod": {
+    "address_offset": 140,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop0_phs_setpoint_mod",
+    "width": 18,
+    "signed": true,
+    "snapshot": true
+  },
+  "sig_buf_count": {
+    "address_offset": 144,
+    "size": 32,
+    "access": "read-only",
+    "description": "sig_buf_count",
+    "width": 32,
+    "signed": false,
+    "snapshot": true
+  },
+  "loop1_amp_setpoint_mod": {
+    "address_offset": 148,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop1_amp_setpoint_mod",
+    "width": 18,
+    "signed": true,
+    "snapshot": true
+  },
+  "loop1_phs_setpoint_mod": {
+    "address_offset": 152,
+    "size": 32,
+    "access": "read-only",
+    "description": "loop1_phs_setpoint_mod",
+    "width": 18,
+    "signed": true,
+    "snapshot": true
+  },
+  "trig_count": {
+    "address_offset": 156,
+    "size": 32,
+    "access": "read-only",
+    "description": "trig_count",
+    "width": 32,
+    "signed": false,
+    "snapshot": true
+  },
+  "fast_permit_out": {
+    "address_offset": 160,
+    "size": 32,
+    "access": "read-only",
+    "description": "fast_permit_out",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "drive_permit_in": {
+    "address_offset": 164,
+    "size": 32,
+    "access": "read-only",
+    "description": "drive_permit_in",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "slow_permit_in": {
+    "address_offset": 168,
+    "size": 32,
+    "access": "read-only",
+    "description": "slow_permit_in",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "drv0_enable_out": {
+    "address_offset": 172,
+    "size": 32,
+    "access": "read-only",
+    "description": "drv0_enable_out",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "hpa_permit_out": {
+    "address_offset": 176,
+    "size": 32,
+    "access": "read-only",
+    "description": "hpa_permit_out",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "drive_permit_out": {
+    "address_offset": 180,
+    "size": 32,
+    "access": "read-only",
+    "description": "drive_permit_out",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "drv1_enable_out": {
+    "address_offset": 184,
+    "size": 32,
+    "access": "read-only",
+    "description": "drv1_enable_out",
+    "width": 1,
+    "signed": false,
+    "snapshot": true
+  },
+  "llrf_circle_ready": {
+    "address_offset": 270336,
+    "size": 32,
+    "access": "read-only",
+    "description": "llrf_circle_ready",
+    "width": 2,
+    "signed": false
+  },
+  "sig_iq_buf_ready": {
+    "address_offset": 270344,
+    "size": 32,
+    "access": "read-only",
+    "description": "sig_iq_buf_ready",
+    "width": 20,
+    "signed": false
+  },
+  "dsp_slow_cbuf_stat1": {
+    "address_offset": 271428,
+    "size": 32,
+    "access": "read-only",
+    "description": "dsp_slow_cbuf_stat1",
+    "width": 16,
+    "signed": false
+  },
+  "dsp_slow_cbuf_stat2": {
+    "address_offset": 271432,
+    "size": 32,
+    "access": "read-only",
+    "description": "dsp_slow_cbuf_stat2",
+    "width": 16,
+    "signed": false
+  },
+  "dsp_slow_cbuf_count": {
+    "address_offset": 271436,
+    "size": 32,
+    "access": "read-only",
+    "description": "dsp_slow_cbuf_count",
+    "width": 16,
+    "signed": false
+  },
+  "dsp_slow_tag": {
+    "address_offset": 271440,
+    "size": 32,
+    "access": "read-only",
+    "description": "dsp_slow_tag",
+    "width": 16,
+    "signed": false
+  },
+  "dsp_slow_tag_old": {
+    "address_offset": 271444,
+    "size": 32,
+    "access": "read-only",
+    "description": "dsp_slow_tag_old",
+    "width": 16,
+    "signed": false
+  },
+  "arc_permit_mask": {
+    "address_offset": 278720,
+    "size": 32,
+    "access": "read-write",
+    "description": "arc_permit_mask",
+    "width": 8,
+    "signed": false,
+    "boot": 0
+  },
+  "arc_reset_arc_dev": {
+    "address_offset": 278724,
+    "size": 32,
+    "access": "read-write",
+    "description": "arc_reset_arc_dev",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "arc_reset_latch": {
+    "address_offset": 278728,
+    "size": 32,
+    "access": "read-write",
+    "description": "arc_reset_latch",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "arc_test_mask": {
+    "address_offset": 278732,
+    "size": 32,
+    "access": "read-write",
+    "description": "arc_test_mask",
+    "width": 8,
+    "signed": false,
+    "boot": 0
+  },
+  "arc_test_stb": {
+    "address_offset": 278736,
+    "size": 32,
+    "access": "read-write",
+    "description": "arc_test_stb",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "buf_delay": {
+    "address_offset": 278740,
+    "size": 32,
+    "access": "read-write",
+    "description": "dsp clocks from wave_trig to the signal and circle buffer captures",
+    "width": 32,
+    "signed": false,
+    "boot": 0
+  },
+  "cbuf_post_delay": {
+    "address_offset": 278744,
+    "size": 32,
+    "access": "read-write",
+    "description": "cbuf_post_delay",
+    "width": 16,
+    "signed": false,
+    "boot": 1
+  },
+  "chan_keep": {
+    "address_offset": 278748,
+    "size": 32,
+    "access": "read-write",
+    "description": "chan_keep",
+    "width": 10,
+    "signed": false,
+    "boot": 3
+  },
+  "cic_base_period": {
+    "address_offset": 278752,
+    "size": 32,
+    "access": "read-write",
+    "description": "cic_base_period",
+    "width": 7,
+    "signed": false,
+    "boot": 23
+  },
+  "cic_wave_shift": {
+    "address_offset": 278756,
+    "size": 32,
+    "access": "read-write",
+    "description": "cic_wave_shift",
+    "width": 4,
+    "signed": false,
+    "boot": 0
+  },
+  "circle_buf_flip": {
+    "address_offset": 278760,
+    "size": 32,
+    "access": "read-write",
+    "description": "circle_buf_flip",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "drv0_pulse_mode": {
+    "address_offset": 278764,
+    "size": 32,
+    "access": "read-write",
+    "description": "drv0_pulse_mode",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "drv1_pulse_mode": {
+    "address_offset": 278768,
+    "size": 32,
+    "access": "read-write",
+    "description": "drv1_pulse_mode",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "dsp_reset": {
+    "address_offset": 278772,
+    "size": 32,
+    "access": "read-write",
+    "description": "dsp_reset",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "dsp_tag": {
+    "address_offset": 278776,
+    "size": 32,
+    "access": "read-write",
+    "description": "dsp_tag",
+    "width": 8,
+    "signed": false,
+    "boot": 0
+  },
+  "ext_permit_bypass": {
+    "address_offset": 278780,
+    "size": 32,
+    "access": "read-write",
+    "description": "ext_permit_bypass",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "inlk_permit_mask": {
+    "address_offset": 278784,
+    "size": 32,
+    "access": "read-write",
+    "description": "inlk_permit_mask",
+    "width": 10,
+    "signed": false,
+    "boot": 0
+  },
+  "inlk_reset_inlk": {
+    "address_offset": 278788,
+    "size": 32,
+    "access": "read-write",
+    "description": "inlk_reset_inlk",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "inlk_wave_shift": {
+    "address_offset": 278792,
+    "size": 32,
+    "access": "read-write",
+    "description": "inlk_wave_shift",
+    "width": 4,
+    "signed": false,
+    "boot": 0
+  },
+  "int_trigger_period": {
+    "address_offset": 278796,
+    "size": 32,
+    "access": "read-write",
+    "description": "int_trigger_period",
+    "width": 32,
+    "signed": false,
+    "boot": 12499994
+  },
+  "loop0_Ki_amp": {
+    "address_offset": 278800,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_Ki_amp",
+    "width": 18,
+    "signed": true,
+    "boot": 50
+  },
+  "loop0_Ki_phs": {
+    "address_offset": 278804,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_Ki_phs",
+    "width": 18,
+    "signed": true,
+    "boot": 200
+  },
+  "loop0_Kp_amp": {
+    "address_offset": 278808,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_Kp_amp",
+    "width": 18,
+    "signed": true,
+    "boot": 20
+  },
+  "loop0_Kp_phs": {
+    "address_offset": 278812,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_Kp_phs",
+    "width": 18,
+    "signed": true,
+    "boot": 50
+  },
+  "loop0_adc_chan": {
+    "address_offset": 278816,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_adc_chan",
+    "width": 3,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_amp_enable": {
+    "address_offset": 278820,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_amp_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_amp_mod_enable": {
+    "address_offset": 278824,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_amp_mod_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_amp_reset": {
+    "address_offset": 278828,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_amp_reset",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_amp_setpoint": {
+    "address_offset": 278832,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_amp_setpoint",
+    "width": 18,
+    "signed": true,
+    "boot": 0
+  },
+  "loop0_amp_sin_enable": {
+    "address_offset": 278836,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_amp_sin_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_max_amp_setpoint": {
+    "address_offset": 278840,
+    "size": 32,
+    "access": "read-write",
+    "description": "amplitude drive limit (+-), open and closed loop",
+    "width": 18,
+    "signed": true,
+    "boot": 75614
+  },
+  "loop0_mod_len": {
+    "address_offset": 278844,
+    "size": 32,
+    "access": "read-write",
+    "description": "modulation table entries used",
+    "width": 15,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_phs_enable": {
+    "address_offset": 278848,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_phs_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_phs_mod_enable": {
+    "address_offset": 278852,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_phs_mod_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_phs_reset": {
+    "address_offset": 278856,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_phs_reset",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_phs_setpoint": {
+    "address_offset": 278860,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_phs_setpoint",
+    "width": 18,
+    "signed": true,
+    "boot": 0
+  },
+  "loop0_phs_sin_enable": {
+    "address_offset": 278864,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_phs_sin_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_pulse_high_len": {
+    "address_offset": 278868,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_pulse_high_len",
+    "width": 32,
+    "signed": false,
+    "boot": 10
+  },
+  "loop0_pulse_res_shift": {
+    "address_offset": 278872,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_pulse_res_shift",
+    "width": 4,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_pulse_start": {
+    "address_offset": 278876,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_pulse_start",
+    "width": 32,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_sin_amplitude": {
+    "address_offset": 278880,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_sin_amplitude",
+    "width": 18,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_sin_modulo": {
+    "address_offset": 278884,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_sin_modulo",
+    "width": 12,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_sin_phase_step_h": {
+    "address_offset": 278888,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_sin_phase_step_h",
+    "width": 32,
+    "signed": false,
+    "boot": 0
+  },
+  "loop0_sin_phase_step_l": {
+    "address_offset": 278892,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop0_sin_phase_step_l",
+    "width": 12,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_Ki_amp": {
+    "address_offset": 278896,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_Ki_amp",
+    "width": 18,
+    "signed": true,
+    "boot": 50
+  },
+  "loop1_Ki_phs": {
+    "address_offset": 278900,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_Ki_phs",
+    "width": 18,
+    "signed": true,
+    "boot": 200
+  },
+  "loop1_Kp_amp": {
+    "address_offset": 278904,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_Kp_amp",
+    "width": 18,
+    "signed": true,
+    "boot": 20
+  },
+  "loop1_Kp_phs": {
+    "address_offset": 278908,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_Kp_phs",
+    "width": 18,
+    "signed": true,
+    "boot": 50
+  },
+  "loop1_adc_chan": {
+    "address_offset": 278912,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_adc_chan",
+    "width": 3,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_amp_enable": {
+    "address_offset": 278916,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_amp_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_amp_mod_enable": {
+    "address_offset": 278920,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_amp_mod_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_amp_reset": {
+    "address_offset": 278924,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_amp_reset",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_amp_setpoint": {
+    "address_offset": 278928,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_amp_setpoint",
+    "width": 18,
+    "signed": true,
+    "boot": 0
+  },
+  "loop1_amp_sin_enable": {
+    "address_offset": 278932,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_amp_sin_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_max_amp_setpoint": {
+    "address_offset": 278936,
+    "size": 32,
+    "access": "read-write",
+    "description": "amplitude drive limit (+-), open and closed loop",
+    "width": 18,
+    "signed": true,
+    "boot": 75614
+  },
+  "loop1_mod_len": {
+    "address_offset": 278940,
+    "size": 32,
+    "access": "read-write",
+    "description": "modulation table entries used",
+    "width": 15,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_phs_enable": {
+    "address_offset": 278944,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_phs_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_phs_mod_enable": {
+    "address_offset": 278948,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_phs_mod_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_phs_reset": {
+    "address_offset": 278952,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_phs_reset",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_phs_setpoint": {
+    "address_offset": 278956,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_phs_setpoint",
+    "width": 18,
+    "signed": true,
+    "boot": 0
+  },
+  "loop1_phs_sin_enable": {
+    "address_offset": 278960,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_phs_sin_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_pulse_high_len": {
+    "address_offset": 278964,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_pulse_high_len",
+    "width": 32,
+    "signed": false,
+    "boot": 10
+  },
+  "loop1_pulse_res_shift": {
+    "address_offset": 278968,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_pulse_res_shift",
+    "width": 4,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_pulse_start": {
+    "address_offset": 278972,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_pulse_start",
+    "width": 32,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_sin_amplitude": {
+    "address_offset": 278976,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_sin_amplitude",
+    "width": 18,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_sin_modulo": {
+    "address_offset": 278980,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_sin_modulo",
+    "width": 12,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_sin_phase_step_h": {
+    "address_offset": 278984,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_sin_phase_step_h",
+    "width": 32,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_sin_phase_step_l": {
+    "address_offset": 278988,
+    "size": 32,
+    "access": "read-write",
+    "description": "loop1_sin_phase_step_l",
+    "width": 12,
+    "signed": false,
+    "boot": 0
+  },
+  "prl_adc_chan": {
+    "address_offset": 278992,
+    "size": 32,
+    "access": "read-write",
+    "description": "prl_adc_chan",
+    "width": 3,
+    "signed": false,
+    "boot": 0
+  },
+  "rx_phase_offset": {
+    "address_offset": 278996,
+    "size": 32,
+    "access": "read-write",
+    "description": "rx_phase_offset",
+    "width": 19,
+    "signed": true,
+    "boot": 0
+  },
+  "sig_buf_flip": {
+    "address_offset": 279000,
+    "size": 32,
+    "access": "read-write",
+    "description": "sig_buf_flip",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "slow_snap_cic": {
+    "address_offset": 279004,
+    "size": 32,
+    "access": "read-write",
+    "description": "slow_snap_cic",
+    "width": 1,
+    "signed": false,
+    "boot": 1
+  },
+  "soft_drive0_enable": {
+    "address_offset": 279008,
+    "size": 32,
+    "access": "read-write",
+    "description": "soft_drive0_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 1
+  },
+  "soft_drive1_enable": {
+    "address_offset": 279012,
+    "size": 32,
+    "access": "read-write",
+    "description": "soft_drive1_enable",
+    "width": 1,
+    "signed": false,
+    "boot": 1
+  },
+  "soft_trigger": {
+    "address_offset": 279016,
+    "size": 32,
+    "access": "read-write",
+    "description": "soft_trigger",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "system_bist_pass": {
+    "address_offset": 279020,
+    "size": 32,
+    "access": "read-write",
+    "description": "system_bist_pass",
+    "width": 1,
+    "signed": false,
+    "boot": 0
+  },
+  "trigger_delay": {
+    "address_offset": 279024,
+    "size": 32,
+    "access": "read-write",
+    "description": "trigger_delay",
+    "width": 24,
+    "signed": false,
+    "boot": 0
+  },
+  "tx_phase_offset": {
+    "address_offset": 279028,
+    "size": 32,
+    "access": "read-write",
+    "description": "tx_phase_offset",
+    "width": 19,
+    "signed": true,
+    "boot": 0
+  },
+  "wave_samp_per": {
+    "address_offset": 279032,
+    "size": 32,
+    "access": "read-write",
+    "description": "wave_samp_per",
+    "width": 7,
+    "signed": false,
+    "boot": 1
+  },
+  "wave_trig_sel": {
+    "address_offset": 279036,
+    "size": 32,
+    "access": "read-write",
+    "description": "wave_trig_sel",
+    "width": 3,
+    "signed": false,
+    "boot": 4
+  },
+  "ff_length": {
+    "address_offset": 1048576,
+    "size": 32,
+    "access": "read-write",
+    "description": "rows the feed-forward table plays after a trigger (axil_llrf_core)",
+    "width": 16,
+    "signed": false,
+    "boot": 0
+  }
+}
