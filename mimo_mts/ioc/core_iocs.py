@@ -28,6 +28,15 @@ logger = logging.getLogger(__name__)
 # wave_trig_sel values (uspas_llrf_core.model.llrf_core.WaveTrigSel)
 TRIG_INT, TRIG_EXT, TRIG_SOFT, TRIG_EVR, TRIG_ALWAYS, TRIG_MIXED = range(6)
 
+# loopN_phs_setpoint and loopN_phs_err: 2**18 per turn (the core's 18-bit phase), in open and closed loop
+PHS_PER_DEG = (1 << 18) / 360
+PHS_BITS = 18
+
+
+def _wrap_phs(raw):
+    """An 18-bit two's complement phase from any integer (a turn is 2**18)."""
+    return (int(raw) + (1 << PHS_BITS - 1)) % (1 << PHS_BITS) - (1 << PHS_BITS - 1)
+
 
 class CoreRegisterMap:
     """
@@ -63,10 +72,110 @@ class LlrfCoreIoc(MimoMtsIoc):
     Base, before an ALS LLRF IOC class, for als_llrf_core_mts. TRIG_SEL is the boot trigger source. PULSE_LENGTH is the
     boot pulse, in cycles of the 4 ns DSP clock, of both the loop's drive and the feed-forward table (pulse_length of
     the ALS LLRF IOCs).
+
+    Loop setpoints in counts and degrees, beside the raw registers (rf_control:loopN_*), for N = 0, 1 (+ :RBV each):
+        rf_control:loopN:amp:adc      closed-loop amplitude target in ADC I/Q counts, the units of DSP:ADC{k}:AWF:
+                                      loopN_amp_setpoint / LlrfCore.rx_gain
+        rf_control:loopN:amp:dac      open-loop drive amplitude in DAC I/Q counts: loopN_amp_setpoint * tx_gain
+        rf_control:loopN:phs          phase setpoint in degrees (the measured phase in closed loop, the drive's in open)
+        rf_control:loopN:max_amp:dac  drive amplitude limit in DAC I/Q counts, open and closed loop
+        rf_control:loopN:amp_err:RBV  amplitude error in ADC I/Q counts (closed loop; 0 while open)
+        rf_control:loopN:phs_err:RBV  phase error in degrees (closed loop; 0 while open)
+    amp:adc and amp:dac write the same register (loopN_amp_setpoint), whose meaning follows loopN_amp_enable: a target
+    for the measured amplitude in closed loop, a drive in open loop. Use the one of the loop's state. The gains are
+    those of the receive and transmit chains in the fabric (LlrfCore.rx_gain, tx_gain: the core's 16- to 18-bit
+    scaling and its CORDIC; uspas_llrf's LLRFShell.calc_close_loop_setp() with this guest's chains), so the counts are
+    the RFDC's I/Q counts after its DDC, as the ADC and DAC waveforms show them.
     """
 
     TRIG_SEL = TRIG_INT
     PULSE_LENGTH = 100
+
+    def loop_units(self, n):
+        """
+        {PV suffix: (register, raw to counts or degrees, counts or degrees to raw or None if read-only, DESC, EGU)}
+        of loop n.
+        """
+        core = self.ol.rf_control
+        rx, tx = core.rx_gain, core.tx_gain
+        return {
+            "amp:adc": (
+                f"loop{n}_amp_setpoint",
+                lambda r: r / rx,
+                lambda v: round(v * rx),
+                f"Loop {n} closed-loop amp target, ADC I/Q",
+                "cnt",
+            ),
+            "amp:dac": (
+                f"loop{n}_amp_setpoint",
+                lambda r: r * tx,
+                lambda v: round(v / tx),
+                f"Loop {n} open-loop drive amp, DAC I/Q",
+                "cnt",
+            ),
+            "phs": (
+                f"loop{n}_phs_setpoint",
+                lambda r: r / PHS_PER_DEG,
+                lambda v: _wrap_phs(round(v * PHS_PER_DEG)),
+                f"Loop {n} phase setpoint",
+                "deg",
+            ),
+            "max_amp:dac": (
+                f"loop{n}_max_amp_setpoint",
+                lambda r: r * tx,
+                lambda v: round(v / tx),
+                f"Loop {n} drive amp limit, DAC I/Q",
+                "cnt",
+            ),
+            "amp_err": (f"loop{n}_amp_err", lambda r: r / rx, None, f"Loop {n} amp error, ADC I/Q", "cnt"),
+            "phs_err": (f"loop{n}_phs_err", lambda r: r / PHS_PER_DEG, None, f"Loop {n} phase error", "deg"),
+        }
+
+    def add_rf_control_pvs(self, prefix="rf_control:"):
+        super().add_rf_control_pvs(prefix)
+        r = self.llrf_register_map
+        for n in (0, 1):
+            for key, (reg, to_eng, to_raw, text, egu) in self.loop_units(n).items():
+                name = f"{prefix}loop{n}:{key}"
+                value = to_eng(getattr(r, reg))
+                self.pvs_in[f"{name}:RBV"] = builder.aIn(
+                    f"{name}:RBV", initial_value=value, DESC=desc(text), EGU=egu, PREC=2
+                )
+                if to_raw is None:
+                    continue
+                self.pvs_out[name] = builder.aOut(
+                    name,
+                    initial_value=value,
+                    on_update=lambda v, reg=reg, to_raw=to_raw, name=name: self._set_loop_unit(name, reg, to_raw, v),
+                    always_update=True,
+                    DESC=desc(text),
+                    EGU=egu,
+                    PREC=2,
+                )
+
+    def _set_loop_unit(self, name, reg, to_raw, value):
+        """Write register reg from a value in counts or degrees, clamped to the register's range."""
+        info = self.ol.rf_control.regs[reg]
+        lo, hi = -(1 << info["width"] - 1), (1 << info["width"] - 1) - 1
+        raw = to_raw(value)
+        if not lo <= raw <= hi:
+            logger.warning("%s = %s: %s %d out of range, clamped", name, value, reg, raw)
+            raw = min(max(raw, lo), hi)
+        setattr(self.llrf_register_map, reg, raw)
+        self.pvs_out[f"rf_control:{reg}"].set(raw, process=False)
+        logger.info("%s = %s -> %s %d", name, value, reg, raw)
+
+    def update_extra_rbvs(self):
+        """The loops' setpoints and errors in counts and degrees, from the register RBVs just read."""
+        super().update_extra_rbvs()
+        for n in (0, 1):
+            for key, (reg, to_eng, to_raw, _, _) in self.loop_units(n).items():
+                raw = int(self.pvs_in[f"rf_control:{reg}:RBV"].get())
+                name = f"rf_control:loop{n}:{key}"
+                self.pvs_in[f"{name}:RBV"].set(to_eng(raw))
+                # follow a write of the raw register (or of the other amplitude unit) in the setpoint PV
+                if to_raw is not None and to_raw(self.pvs_out[name].get()) != raw:
+                    self.pvs_out[name].set(to_eng(raw), process=False)
 
     def init_rf_control(self):
         core = self.ol.rf_control
@@ -169,6 +278,7 @@ class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
 
     def update_extra_rbvs(self):
         """DAC{n}:src from dac_src, also after a write of rf_control:dac_src itself."""
+        super().update_extra_rbvs()
         core = self.ol.rf_control
         for ch in range(self.ol.board.n_dacs):
             src = core.dac_source(ch)
