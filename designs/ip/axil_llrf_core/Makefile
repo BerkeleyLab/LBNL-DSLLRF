@@ -4,7 +4,7 @@
 include ../../../dir_list.mk
 
 IP       = ip
-GEN_ARGS = --prefix ulc_ --io axis --n-in 1 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock $(abspath $(BEDROCK_DIR))
+GEN_ARGS = --prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock $(abspath $(BEDROCK_DIR))
 
 COCOTB_TOPLEVEL      = axil_llrf_core
 COCOTB_TEST_MODULES  = test_axil_llrf_core

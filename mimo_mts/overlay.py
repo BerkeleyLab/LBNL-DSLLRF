@@ -359,10 +359,7 @@ class MimoMtsOverlay(Overlay):
             for csr in self._capture_csrs:
                 if not csr.read(0) & 1:
                     csr.write(0, 0b01)  # one-shot mode, not armed
-            reg = self.rf_control.register_map.dac_enable
-            reg.capture_arm = 0
-            reg.capture_arm = 1
-            reg.capture_arm = 0
+            self._pulse_common("capture_arm")
             return
         for csr in self._capture_csrs:
             csr.write(0, 0b11)
@@ -602,16 +599,27 @@ class MimoMtsOverlay(Overlay):
         iq[1::2] = q_buffer.astype(np.int16)
         mem[:] = iq
 
+    def _pulse_common(self, name):
+        """One-clock pulse of a common strobe (capture_arm, cw_apply), from the core or axil_rf_control."""
+        pulse = getattr(self.rf_control, f"pulse_{name}", None)
+        if pulse is not None:
+            pulse()
+            return
+        reg = self.rf_control.register_map.dac_enable
+        setattr(reg, name, 0)
+        setattr(reg, name, 1)
+        setattr(reg, name, 0)
+
     def apply_dac_settings(self):
         """
         Make the staged mode and CW value of every waveform generator active on the same clock (common apply:
         rising edge of axil_rf_control dac_enable bit 2). Without that bit (older bitstreams), apply per generator.
         """
-        reg = self.rf_control.register_map.dac_enable
-        if hasattr(reg, "cw_apply") and all(wg.version for wg in self.wave_gens):
-            reg.cw_apply = 0
-            reg.cw_apply = 1
-            reg.cw_apply = 0
+        has_common = hasattr(self.rf_control, "pulse_cw_apply") or hasattr(
+            self.rf_control.register_map.dac_enable, "cw_apply"
+        )
+        if has_common and all(wg.version for wg in self.wave_gens):
+            self._pulse_common("cw_apply")
         else:
             for wg in self.wave_gens:
                 wg.apply()

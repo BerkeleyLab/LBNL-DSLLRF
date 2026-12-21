@@ -368,3 +368,10 @@ for _board in ("LBL208", "ZCU208"):
         # the front-panel menu (drivers/fp_gui.py) uses axil_llrf's PV names, which the core's IOC does not have
         "front_panel_gui": False,
     }
+
+# llrf_mts_5g (designs/ZCU208/llrf_mts_5g): als_llrf_core_mts with the wave_gen / wave_cap memories of mimo_mts_5g, for
+# pulses up to 30 us (8192 rows: 33 us at 500 MS/s). The converters, clocks and MTS targets are those of the pilot.
+ol_configs["LLRF_5G_ZCU208"] = {
+    **ol_configs["ALS_LLRF_CORE_ZCU208"],
+    "bitfile_name": files(overlays).joinpath("zcu208/llrf_mts_5g.bit"),
+}

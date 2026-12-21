@@ -5,8 +5,8 @@
 // s_axis, trigger, n_rows and write_done ports, and an AXI4 memory slave (on axis_clk) that reads the capture as a flat
 // int16 array in sample order. See doc/wave_gen.md.
 //
-// Control/status register (32 bits) in the last beat of the AXI window, at byte offset 2**AXI_ADDR_WIDTH - 32
-// (0x1FFE0 for the default 128 KiB window), above the capture memory:
+// Control/status register (32 bits) at byte offset 2**AXI_ADDR_WIDTH - 32 of the AXI window (0x1FFE0 for the default
+// 128 KiB window; the last beat of a 256-bit bus), above the capture memory:
 //   bit 0      oneshot  (R/W, reset 0 = capture on every trigger)
 //   bit 1      write 1: arm (one capture on the next trigger); read: armed
 //   bit 2      done     (R, set when an armed capture completes, cleared by arm)
@@ -87,7 +87,11 @@ module axi_wave_cap #(
 
     localparam CORE_ADDR_WIDTH = $clog2(DEPTH) + $clog2(ROW_WIDTH/8);
     localparam BEAT_LSB        = $clog2(AXI_DATA_WIDTH/8);
-    localparam [AXI_ADDR_WIDTH-1:0] CSR_ADDR = {AXI_ADDR_WIDTH{1'b1}} << BEAT_LSB;   // last beat of the window
+    // The CSR stays at byte 2**AXI_ADDR_WIDTH - 32 for any bus up to 256 bits (the last beat of a 256-bit bus's window;
+    // with a narrower bus it is the first of the last four or more beats), so the driver's address does not depend on
+    // the bus width; a wider bus has it in its last beat.
+    localparam CSR_LSB = (BEAT_LSB > 5) ? BEAT_LSB : 5;
+    localparam [AXI_ADDR_WIDTH-1:0] CSR_ADDR = {AXI_ADDR_WIDTH{1'b1}} << CSR_LSB;
 
     wire                        mem_wr_en, mem_rd_en, mem_rd_valid;
     wire [AXI_ADDR_WIDTH-1:0]   mem_wr_addr, mem_rd_addr;

@@ -21,6 +21,7 @@ class AxiWaveCapTB:
         self.depth = int(dut.DEPTH.value)
         self.spr = self.row_width // 16  # samples per row
         self.row_bytes = self.row_width // 8
+        self.bus_size = (int(dut.AXI_DATA_WIDTH.value) // 8).bit_length() - 1  # log2 of the bus width in bytes
         self.beat = 0  # index of the next valid beat on the stream
         self.p_gap = 0.0
         self.rng = random.Random(1)
@@ -160,7 +161,7 @@ async def test_n_rows_zero_ignored(dut):
 
 @cocotb.test(timeout_time=400, timeout_unit="us")
 async def test_narrow_and_random_reads(dut):
-    """CPU-style reads (2..16 bytes, random addresses) return the captured samples at their byte offsets."""
+    """CPU-style reads (2..16 bytes, up to the bus width, random addresses) return the samples at their byte offsets."""
     tb = AxiWaveCapTB(dut)
     await tb.reset()
     n_rows = 64
@@ -171,7 +172,7 @@ async def test_narrow_and_random_reads(dut):
     expected = tb.expected_bytes(start, n_rows)
     rng = random.Random(9)
     for _ in range(200):
-        size = rng.choice((1, 2, 3, 4))
+        size = rng.choice([k for k in (1, 2, 3, 4) if k <= tb.bus_size])
         nbytes = 1 << size
         addr = rng.randrange(0, len(expected) - nbytes + 1) & ~(nbytes - 1)
         got = bytes((await tb.axi.read(addr, nbytes, size=size)).data)

@@ -1,7 +1,7 @@
 # axil_llrf_core
 
 The LLRF block of `als_llrf_mts` built on `llrf_core_ip`, the IP that `uspas-llrf-core gen` writes from
-[uspas_llrf](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf) (its plan step 19e). `designs/ip/rtl/axil_llrf_core.v`
+[uspas_llrf_core](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf_core) (formerly in uspas_llrf) (its plan step 19e). `designs/ip/rtl/axil_llrf_core.v`
 has the ports of `axil_llrf`, so the block design keeps its connections. The IP replaces `axil_rf_control` and
 `llrf_dsp`: `dsp_core`, `pulse_gen`, the averager, the interpolator and the permit logic. The IP is generated with
 `--prefix ulc_`, which renames all its modules (its own `pulse_gen`, `dsp_core` and bedrock copies among them,
@@ -13,14 +13,15 @@ runs.
 ## Run
 
 ```bash
-# a wheel built from uspas_llrf (core_pipeline 61562ea or later, until it merges): uv build --wheel -o DIR .
+# a wheel built from uspas_llrf_core main dc4ae2f (until 0.1.0 is on PyPI): clone it with its bedrock submodule,
+# then uv build --wheel -o DIR .
 pip install uspas_llrf_core-0.1.0-py3-none-any.whl
 uspas-llrf-core config --bedrock-check bedrock   # this repository's bedrock matches the core's
 make                                             # generates ip/, then runs the tests (Verilator)
 ```
 
 The IP is generated for the streams the block design gives `axil_llrf` (`S_AXIS_SAMP_NUM=2`,
-`M_AXIS_SAMP_NUM=4`): `--prefix ulc_ --io axis --n-in 1 --samp-in 2 --samp-out 4 --cbuf-aw 13`. `make` treats an
+`M_AXIS_SAMP_NUM=4`): `--prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13`. `make` treats an
 existing `ip/` as up to date: after installing a new core, `rm -rf ip` first.
 
 ## Interface
@@ -31,6 +32,7 @@ AXI4-Lite, 21-bit byte address:
 |---|---|
 | `0x000000`-`0x0fffff` | `llrf_core_ip`: register map in `ip/gen/llrf_shell.json` (word addresses), C header `ip/llrf_regs_addr.h` |
 | `0x100000` | `ff_length`: rows the feed-forward table (transmitter `dac_streamer`) plays after a trigger; drives `pulse_length` |
+| `0x100004` | `dac_src`: 2 bits per DAC (DAC n at bits 2n+1:2n), the drive its `dac_drive_sel` adds to the waveform: 0 none, 1 drive 0, 2 drive 1; output `dac_src` (8 DACs, `N_DAC`) |
 
 | Port | Connection |
 |---|---|
@@ -55,6 +57,7 @@ snapshot: a read of `evr_live_ts_lo` takes it, and reads of the others return it
 the core (`uspas_llrf_core.model`), as `../core_trial`:
 
 - `test_registers`: the model's boot-time registers and `ff_length`, through the bus split
+- `test_dac_src`: `dac_src` reset, read back, field width and independence from `ff_length`
 - `test_open_loop`, `test_close_loop`: loop 0 open, and closed through a loopback of the drive stream
 - `test_permits`: drive and `rf_permit_out` with `rf_permit_in`, `ext_permit_bypass` and `soft_drive0_enable`
 - `test_soft_drive_enables`: each loop's drive (drive 1 read inside the core) and `drvN_enable_out` follow its own

@@ -4,8 +4,8 @@ Write designs/ip/rtl/axil_llrf_core.json, the register description of axil_llrf_
 
 The board does not have uspas_llrf_core installed, so the description is committed, like the other axil_*.json. It
 holds the core's single-word registers (the buffers and tables are left out) as byte offsets, plus the wrapper's
-ff_length, and for each register its width, sign and, for the writable ones, the boot value from the package's model
-of the core. Run it after regenerating the IP for a new core:
+ff_length and dac_src, and for each register its width, sign and, for the writable ones, the boot value from the
+package's model of the core. Run it after regenerating the IP for a new core:
 
     make ip && python gen_regmap.py
 """
@@ -85,6 +85,24 @@ def regmap(ip_dir):
         "access": "read-write",
         "description": "rows the feed-forward table plays after a trigger (axil_llrf_core)",
         "width": 16,
+        "signed": False,
+        "boot": 0,
+    }
+    out["dac_src"] = {
+        "address_offset": FF_LENGTH_ADDR + 4,
+        "size": 32,
+        "access": "read-write",
+        "description": "per DAC, 2 bits: the drive added to its waveform (0 none, 1 drive 0, 2 drive 1)",
+        "width": 16,
+        "signed": False,
+        "boot": 0,
+    }
+    out["sync_ctrl"] = {
+        "address_offset": FF_LENGTH_ADDR + 8,
+        "size": 32,
+        "access": "read-write",
+        "description": "bit 2: cw_apply, bit 3: capture_arm; a 0 to 1 write pulses it (all wave_gens, all captures)",
+        "width": 4,
         "signed": False,
         "boot": 0,
     }

@@ -2,10 +2,10 @@
   "__metadata__": {
     "generator": "designs/ip/axil_llrf_core/gen_regmap.py",
     "core": {
-      "command": "uspas-llrf-core gen --prefix ulc_ --io axis --n-in 1 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock bedrock",
+      "command": "uspas-llrf-core gen --prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock bedrock",
       "version": "0.1.0",
       "design": "core_only",
-      "design_sha256": "98d2cdcd5e7ad49536cffce6ef297ca891e9da82005997e14a4e2958a49873ad"
+      "design_sha256": "b04c1aab7abf76c2a5f655dbb1e404c89bf9d20e040538f10d09ce33bd46aa10"
     },
     "boot_config": {
       "DSP_CLK_CYCLE": 4.0,
@@ -1063,6 +1063,24 @@
     "access": "read-write",
     "description": "rows the feed-forward table plays after a trigger (axil_llrf_core)",
     "width": 16,
+    "signed": false,
+    "boot": 0
+  },
+  "dac_src": {
+    "address_offset": 1048580,
+    "size": 32,
+    "access": "read-write",
+    "description": "per DAC, 2 bits: the drive added to its waveform (0 none, 1 drive 0, 2 drive 1)",
+    "width": 16,
+    "signed": false,
+    "boot": 0
+  },
+  "sync_ctrl": {
+    "address_offset": 1048584,
+    "size": 32,
+    "access": "read-write",
+    "description": "bit 2: cw_apply, bit 3: capture_arm; a 0 to 1 write pulses the output (all wave_gens / all captures)",
+    "width": 4,
     "signed": false,
     "boot": 0
   }

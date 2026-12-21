@@ -120,7 +120,21 @@ class AlsLlrfCoreLBL208(LlrfCoreIoc, AlsLlrfLBL208):
         super().__init__(**kwargs)
 
 
-IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208}
+class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
+    """
+    llrf_mts_5g: the core with the per-DAC waveform generators and per-ADC-stream captures of mimo_mts_5g (the DAC*:
+    and ADC* PVs of those IOCs). Each DAC adds the core's drive 0 or 1 to its waveform as set by rf_control:dac_src
+    (2 bits per DAC: 0 none, 1 drive 0, 2 drive 1; all 0 at boot). The common capture arm and CW apply are bits of
+    rf_control:sync_ctrl, pulsed by the overlay (arm_captures(), apply_dac_settings()).
+    """
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("ol_name", "LLRF_5G_ZCU208")
+        kwargs.setdefault("prefix", "ALS_LLRF_ZCU208")
+        super().__init__(**kwargs)
+
+
+IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208, "zcu208-5g": Llrf5GZCU208}
 
 
 def main():
