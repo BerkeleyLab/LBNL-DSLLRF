@@ -13,9 +13,7 @@ runs.
 ## Run
 
 ```bash
-# a wheel built from uspas_llrf_core main dc4ae2f (until 0.1.0 is on PyPI): clone it with its bedrock submodule,
-# then uv build --wheel -o DIR .
-pip install uspas_llrf_core-0.1.0-py3-none-any.whl
+pip install uspas-llrf-core==0.1.0
 uspas-llrf-core config --bedrock-check bedrock   # this repository's bedrock matches the core's
 make                                             # generates ip/, then runs the tests (Verilator)
 ```

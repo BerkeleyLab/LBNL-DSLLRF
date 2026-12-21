@@ -12,10 +12,9 @@ one receive channel as two AXI-Stream inputs (I and Q, 16 samples a beat, as
 
 ## Run
 
-The core needs its wheel installed next to this repository's `[dev]` extra
-(a wheel built from uspas_llrf main, `python -m build`):
+The core needs `uspas-llrf-core` from PyPI next to this repository's `[dev]` extra:
 
-    pip install -e ".[dev]" uspas_llrf_core-0.1.0-py3-none-any.whl
+    pip install -e ".[dev]" uspas-llrf-core==0.1.0
     cd designs/ip/core_trial
     make        # gen into ip/, Verilator build, cocotb tests
     make lint   # Verilator lint of the generated IP
