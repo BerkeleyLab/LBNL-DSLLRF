@@ -379,9 +379,12 @@ CORE_TRIG_SEL = ["Int", "Ext", "Soft", "EVR", "Always", "Mixed"]
 # Per-loop rows of llrf_loop(): (label, register with {n} for the loop, kind), kind: "w" entry and readback,
 # "b" boolean button and LED, "adc" ADC drop-down and readback, "r" readback only (status words, from one snapshot).
 CORE_LOOP_ROWS = [
-    ("amp setpoint", "loop{n}_amp_setpoint", "w"),
-    ("phs setpoint", "loop{n}_phs_setpoint", "w"),
-    ("max amp setpoint", "loop{n}_max_amp_setpoint", "w"),
+    # counts and degrees (core_iocs.LlrfCoreIoc): the closed-loop target in ADC I/Q counts as DSP:ADC{k}:AWF shows
+    # them, the open-loop drive and its limit in DAC I/Q counts; amp target and amp drive write the same register
+    ("closed: amp [ADC cnt]", "loop{n}:amp:adc", "w"),
+    ("open: amp [DAC cnt]", "loop{n}:amp:dac", "w"),
+    ("phase setpoint [deg]", "loop{n}:phs", "w"),
+    ("amp limit [DAC cnt]", "loop{n}:max_amp:dac", "w"),
     ("amp loop enable", "loop{n}_amp_enable", "b"),
     ("phs loop enable", "loop{n}_phs_enable", "b"),
     ("amp loop reset", "loop{n}_amp_reset", "b"),
@@ -394,8 +397,10 @@ CORE_LOOP_ROWS = [
     ("pulsed (0 = CW)", "drv{n}_pulse_mode", "b"),
     ("pulse start [4 ns]", "loop{n}_pulse_start", "w"),
     ("pulse length [4 ns]", "loop{n}_pulse_high_len", "w"),
-    ("amp error", "loop{n}_amp_err", "r"),
-    ("phs error", "loop{n}_phs_err", "r"),
+    ("amp error [ADC cnt]", "loop{n}:amp_err", "r"),
+    ("phase error [deg]", "loop{n}:phs_err", "r"),
+    ("amp setpoint (raw)", "loop{n}_amp_setpoint", "w"),
+    ("phs setpoint (raw)", "loop{n}_phs_setpoint", "w"),
     ("amp setpoint (mod)", "loop{n}_amp_setpoint_mod", "r"),
     ("phs setpoint (mod)", "loop{n}_phs_setpoint_mod", "r"),
 ]
@@ -420,7 +425,7 @@ def llrf_loop(n_dacs, n_adcs):
     scr = Screen("LLRF core", 1260)
     scr.title("$(P) LLRF core: drives, DAC routing, trigger and loops")
     scr.label(
-        "rf_control registers of the uspas_llrf core (raw values in DSP units); blue fields and LEDs are read back. "
+        "Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees; others raw. Blue: read back. "
         "soft_drive0_enable also enables the DAC waveform generators.",
         10, 45, 1240, 25,
     )  # fmt: skip
