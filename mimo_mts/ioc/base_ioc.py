@@ -782,6 +782,7 @@ class MimoMtsIoc:
             for name in self.ol.rf_control._registers.keys():
                 value = getattr(self.llrf_register_map, name)
                 self.pvs_in[f"rf_control:{name}:RBV"].set(value)
+            self.update_extra_rbvs()
 
             # Update global mixer RBVs
             for name, value in self.ol.mixer_cfg.items():
@@ -814,6 +815,9 @@ class MimoMtsIoc:
                 if rbv is not None:
                     rbv.set(wg.active_mode)
                     self.pvs_in[f"DAC{ch}:wave_length:RBV"].set(self._dac_length_ns(wg))
+
+    def update_extra_rbvs(self):
+        """Readbacks of a subclass's own PVs, with the register RBVs (every 0.5 s)."""
 
     def on_update_name(self, value, pv_name):
         """

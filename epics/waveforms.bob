@@ -27,60 +27,6 @@
     <horizontal_alignment>1</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="bool_button" version="2.0.0">
-    <name>Boolean Button_15</name>
-    <pv_name>$(P):rf_control:dac_enable</pv_name>
-    <x>950</x>
-    <y>140</y>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label_35</name>
-    <text>DAC Enable</text>
-    <x>850</x>
-    <y>140</y>
-    <height>30</height>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Entry_14</name>
-    <pv_name>$(P):rf_control:pulse_length:RBV</pv_name>
-    <x>1060</x>
-    <y>210</y>
-    <width>80</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label_36</name>
-    <text>Pulse len [4ns]</text>
-    <x>850</x>
-    <y>210</y>
-    <height>30</height>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="scaledslider" version="2.0.0">
-    <name>Scaled Slider_3</name>
-    <pv_name>$(P):rf_control:pulse_length</pv_name>
-    <x>960</x>
-    <y>210</y>
-    <width>90</width>
-    <height>30</height>
-    <show_minor_ticks>false</show_minor_ticks>
-    <show_hihi>false</show_hihi>
-    <show_high>false</show_high>
-    <show_low>false</show_low>
-    <show_lolo>false</show_lolo>
-    <maximum>8000.0</maximum>
-    <limits_from_pv>false</limits_from_pv>
-  </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
     <pv_name>$(P):ioc:STARTTOD</pv_name>
@@ -2275,61 +2221,6 @@ plot.setPropertyValue("y_axes[0].maximum", 32767)
     <vertical_alignment>1</vertical_alignment>
     <wrap_words>false</wrap_words>
   </widget>
-  <widget type="bool_button" version="2.0.0">
-    <name>Boolean Button_16</name>
-    <pv_name>$(P):rf_control:dac_enable</pv_name>
-    <bit>1</bit>
-    <x>950</x>
-    <y>170</y>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label_39</name>
-    <text>Pulse Enable</text>
-    <x>850</x>
-    <y>170</y>
-    <height>30</height>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="led" version="2.0.0">
-    <name>LED</name>
-    <pv_name>$(P):rf_control:dac_enable:RBV</pv_name>
-    <bit>0</bit>
-    <x>1080</x>
-    <y>140</y>
-    <width>30</width>
-    <height>30</height>
-  </widget>
-  <widget type="led" version="2.0.0">
-    <name>LED_1</name>
-    <pv_name>$(P):rf_control:dac_enable:RBV</pv_name>
-    <bit>1</bit>
-    <x>1080</x>
-    <y>170</y>
-    <width>30</width>
-    <height>30</height>
-  </widget>
-  <widget type="choice" version="2.0.0">
-    <name>Choice Button</name>
-    <pv_name>$(P):rf_control:trig_sel</pv_name>
-    <x>950</x>
-    <y>70</y>
-    <width>140</width>
-    <height>30</height>
-    <items>
-      <item>Int</item>
-      <item>EVR</item>
-      <item>Ext</item>
-    </items>
-    <items_from_pv>false</items_from_pv>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label_44</name>
-    <text>Trigger</text>
-    <x>850</x>
-    <y>70</y>
-    <height>30</height>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
   <widget type="spinner" version="2.0.0">
     <name>Spinner_1</name>
     <pv_name>loc://pulse_stat:chan&lt;VLong&gt;(0)</pv_name>
@@ -2573,7 +2464,7 @@ for param, name in zip(params, widget_names):
     <wrap_words>false</wrap_words>
   </widget>
   <widget type="action_button" version="3.0.0">
-    <name>LLRF loop...</name>
+    <name>LLRF core...</name>
     <actions>
       <action type="open_display">
         <file>llrf_loop.bob</file>
@@ -2581,15 +2472,15 @@ for param, name in zip(params, widget_names):
           <P>$(P)</P>
         </macros>
         <target>window</target>
-        <description>LLRF loop...</description>
+        <description>LLRF core...</description>
       </action>
     </actions>
-    <text>LLRF loop...</text>
+    <text>LLRF core: loops, drives, DACs...</text>
     <x>850</x>
     <y>345</y>
     <width>290</width>
     <height>30</height>
-    <tooltip>Open llrf_loop.bob for $(P)</tooltip>
+    <tooltip>Open llrf_loop.bob for $(P): the uspas_llrf core (llrf_mts_5g IOCs)</tooltip>
   </widget>
   <widget type="action_button" version="3.0.0">
     <name>Per-channel NCO...</name>
@@ -2647,5 +2538,43 @@ for param, name in zip(params, widget_names):
     <width>290</width>
     <height>30</height>
     <tooltip>Open ffe.bob for $(P) (LBL208 IOCs only)</tooltip>
+  </widget>
+  <widget type="action_button" version="3.0.0">
+    <name>LLRF loop (axil_llrf)...</name>
+    <actions>
+      <action type="open_display">
+        <file>llrf_loop_axil.bob</file>
+        <macros>
+          <P>$(P)</P>
+        </macros>
+        <target>window</target>
+        <description>LLRF loop (axil_llrf)...</description>
+      </action>
+    </actions>
+    <text>LLRF loop (als_llrf_mts)...</text>
+    <x>850</x>
+    <y>505</y>
+    <width>290</width>
+    <height>30</height>
+    <tooltip>Open llrf_loop_axil.bob for $(P) (als_llrf_mts IOCs, axil_llrf)</tooltip>
+  </widget>
+  <widget type="action_button" version="3.0.0">
+    <name>RF control (MIMO, als_llrf_mts)...</name>
+    <actions>
+      <action type="open_display">
+        <file>rf_control.bob</file>
+        <macros>
+          <P>$(P)</P>
+        </macros>
+        <target>window</target>
+        <description>RF control (MIMO, als_llrf_mts)...</description>
+      </action>
+    </actions>
+    <text>RF control (MIMO, als_llrf_mts)...</text>
+    <x>850</x>
+    <y>140</y>
+    <width>290</width>
+    <height>30</height>
+    <tooltip>Open rf_control.bob for $(P): trigger source, DAC and pulse enable, pulse length (axil_rf_control)</tooltip>
   </widget>
 </display>

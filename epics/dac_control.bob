@@ -40,45 +40,6 @@
     <horizontal_alignment>1</horizontal_alignment>
     <tooltip>$(pv_name): pulse (single) or period (loop), 4 ns steps, 0 = all</tooltip>
   </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>pulse_length [4 ns cycles]</text>
-    <x>280</x>
-    <y>55</y>
-    <width>180</width>
-    <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:pulse_length</pv_name>
-    <x>460</x>
-    <y>55</y>
-    <width>80</width>
-    <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:pulse_length:RBV</pv_name>
-    <x>545</x>
-    <y>55</y>
-    <width>80</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
   <widget type="action_button" version="3.0.0">
     <name>Apply modes / CW</name>
     <actions>
@@ -89,7 +50,7 @@
       </action>
     </actions>
     <text>Apply modes / CW</text>
-    <x>660</x>
+    <x>280</x>
     <y>55</y>
     <width>160</width>
     <height>30</height>

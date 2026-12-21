@@ -3,7 +3,10 @@ Generate the per-channel Phoebus pages opened from waveforms.bob (buttons in its
 
     dac_control.bob   per-DAC waveform length, mode, CW amplitude/phase and the common apply (per-DAC generator IOCs)
     rfdc_nco.bob      per-ADC and per-DAC NCO: RF frequency, phase, resulting NCO frequency and Nyquist zone
-    llrf_loop.bob     amplitude and phase loop settings (rf_control registers) and measurements
+    llrf_loop.bob     the uspas_llrf core (core_iocs.py IOCs, e.g. llrf_mts_5g): drives, DAC routing (dac_src),
+                      common CW apply and capture arm (sync_ctrl), trigger, permits, both loops
+    llrf_loop_axil.bob   amplitude and phase loops of axil_llrf (als_llrf_mts IOCs)
+    rf_control.bob    axil_rf_control (MIMO and als_llrf_mts IOCs): trigger source, DAC and pulse enable, pulse length
     ffe.bob           LBL208 analog front end: power, attenuators per slice, INA239 sensors (frontend_ioc.py)
 
     python3 epics/gen_screens.py                  # 8 ADCs / 8 DACs (ZCU208, LBL208)
@@ -111,7 +114,10 @@ class Screen:
             30,
         )
 
-    def choice(self, pv, x, y, w=200):
+    def choice(self, pv, x, y, w=200, items=None):
+        """Items from the PV (an mbbo), or fixed items for an integer PV (item k writes k)."""
+        fixed = "".join(f"\n      <item>{escape(i)}</item>" for i in items or [])
+        items_xml = f"\n    <items>{fixed}\n    </items>" if items else ""
         self._add(
             f"""  <widget type="choice" version="2.0.0">
     <name>Choice Button</name>
@@ -119,8 +125,26 @@ class Screen:
     <x>{x}</x>
     <y>{y}</y>
     <width>{w}</width>
-    <height>30</height>
-    <items_from_pv>true</items_from_pv>
+    <height>30</height>{items_xml}
+    <items_from_pv>{str(not items).lower()}</items_from_pv>
+  </widget>""",
+            y,
+            30,
+        )
+
+    def combo(self, pv, x, y, w=200, items=None):
+        """Drop-down list: items from the PV (an mbbo), or fixed items for an integer PV (item k writes k)."""
+        fixed = "".join(f"\n      <item>{escape(i)}</item>" for i in items or [])
+        items_xml = f"\n    <items>{fixed}\n    </items>" if items else ""
+        self._add(
+            f"""  <widget type="combo" version="2.0.0">
+    <name>Combo Box</name>
+    <pv_name>{pv}</pv_name>
+    <x>{x}</x>
+    <y>{y}</y>
+    <width>{w}</width>
+    <height>30</height>{items_xml}
+    <items_from_pv>{str(not items).lower()}</items_from_pv>
   </widget>""",
             y,
             30,
@@ -226,11 +250,8 @@ def dac_control(n):
     y = 55
     scr.label("All DACs length [ns]", 10, y, 150)
     scr.entry("$(P):DAC:wave_length", 160, y, 90, 0, "$(pv_name): pulse (single) or period (loop), 4 ns steps, 0 = all")
-    scr.label("pulse_length [4 ns cycles]", 280, y, 180)
-    scr.entry("$(P):rf_control:pulse_length", 460, y, 80)
-    scr.update("$(P):rf_control:pulse_length:RBV", 545, y, 80)
     scr.write_button(
-        "Apply modes / CW", "$(P):DAC:apply", 1, 660, y, 160,
+        "Apply modes / CW", "$(P):DAC:apply", 1, 280, y, 160,
         "Make the staged DAC modes and CW values active on all DACs at once ($(P):DAC:apply)",
     )  # fmt: skip
     scr.label("Fill all DACs", 10, 95, 110)
@@ -308,11 +329,12 @@ def rfdc_nco(n):
     return scr
 
 
-def llrf_loop():
-    scr = Screen("LLRF loop", 900)
-    scr.title("$(P) LLRF amplitude and phase loops")
+def llrf_loop_axil():
+    scr = Screen("LLRF loop (axil_llrf)", 900)
+    scr.title("$(P) LLRF amplitude and phase loops (axil_llrf)")
     scr.label(
-        "rf_control registers (raw values: setpoints, gains and errors in DSP units); blue fields are read back.",
+        "als_llrf_mts (axil_llrf) rf_control registers (raw values: setpoints, gains and errors in DSP units); blue "
+        "fields are read back. The core's IOCs (llrf_mts_5g) use llrf_loop.bob.",
         10, 45, 880, 25,
     )  # fmt: skip
     y = 80
@@ -348,6 +370,186 @@ def llrf_loop():
         y += 55
     scr.label("RF status", 10, y, 90)
     scr.update("$(P):rf_control:rf_status:RBV", 100, y, 110)
+    return scr
+
+
+# wave_trig_sel of the core (uspas_llrf_core WaveTrigSel), in value order
+CORE_TRIG_SEL = ["Int", "Ext", "Soft", "EVR", "Always", "Mixed"]
+
+# Per-loop rows of llrf_loop(): (label, register with {n} for the loop, kind), kind: "w" entry and readback,
+# "b" boolean button and LED, "adc" ADC drop-down and readback, "r" readback only (status words, from one snapshot).
+CORE_LOOP_ROWS = [
+    ("amp setpoint", "loop{n}_amp_setpoint", "w"),
+    ("phs setpoint", "loop{n}_phs_setpoint", "w"),
+    ("max amp setpoint", "loop{n}_max_amp_setpoint", "w"),
+    ("amp loop enable", "loop{n}_amp_enable", "b"),
+    ("phs loop enable", "loop{n}_phs_enable", "b"),
+    ("amp loop reset", "loop{n}_amp_reset", "b"),
+    ("phs loop reset", "loop{n}_phs_reset", "b"),
+    ("Kp amp", "loop{n}_Kp_amp", "w"),
+    ("Ki amp", "loop{n}_Ki_amp", "w"),
+    ("Kp phs", "loop{n}_Kp_phs", "w"),
+    ("Ki phs", "loop{n}_Ki_phs", "w"),
+    ("ADC channel", "loop{n}_adc_chan", "adc"),
+    ("pulsed (0 = CW)", "drv{n}_pulse_mode", "b"),
+    ("pulse start [4 ns]", "loop{n}_pulse_start", "w"),
+    ("pulse length [4 ns]", "loop{n}_pulse_high_len", "w"),
+    ("amp error", "loop{n}_amp_err", "r"),
+    ("phs error", "loop{n}_phs_err", "r"),
+    ("amp setpoint (mod)", "loop{n}_amp_setpoint_mod", "r"),
+    ("phs setpoint (mod)", "loop{n}_phs_setpoint_mod", "r"),
+]
+
+# Permit and drive-enable status bits of the core (LEDs, readback only)
+CORE_STATUS = [
+    "drv0_enable_out",
+    "drv1_enable_out",
+    "drive_permit_in",
+    "slow_permit_in",
+    "drive_permit_out",
+    "fast_permit_out",
+    "hpa_permit_out",
+    "rf_pwr_permit_sum",
+    "arc_permit_sum",
+]
+
+
+def llrf_loop(n_dacs, n_adcs):
+    """The uspas_llrf core (axil_llrf_core; core_iocs.py IOCs, e.g. llrf_mts_5g): drives, DAC routing, loops."""
+    rc = "$(P):rf_control:"
+    scr = Screen("LLRF core", 1260)
+    scr.title("$(P) LLRF core: drives, DAC routing, trigger and loops")
+    scr.label(
+        "rf_control registers of the uspas_llrf core (raw values in DSP units); blue fields and LEDs are read back. "
+        "soft_drive0_enable also enables the DAC waveform generators.",
+        10, 45, 1240, 25,
+    )  # fmt: skip
+
+    # left column: drives, trigger, strobes, status, DAC routing
+    y = 80
+    scr.label("Drives", 10, y, 300, bold=True)
+    y += 35
+    for n in (0, 1):
+        scr.label(f"drive {n} enable", 10, y, 130)
+        scr.bool_button(f"{rc}soft_drive{n}_enable", 140, y)
+        scr.led(f"{rc}soft_drive{n}_enable:RBV", 250, y)
+        scr.label("enabled (permits)", 300, y, 140)
+        scr.led(f"{rc}drv{n}_enable_out:RBV", 440, y)
+        y += 38
+    scr.label("tx / rx phase offset", 10, y, 150)
+    scr.entry(f"{rc}tx_phase_offset", 160, y, 90)
+    scr.entry(f"{rc}rx_phase_offset", 260, y, 90)
+    scr.update(f"{rc}tx_phase_offset:RBV", 360, y, 90)
+    scr.update(f"{rc}rx_phase_offset:RBV", 460, y, 90)
+    y += 50
+
+    scr.label("Trigger", 10, y, 300, bold=True)
+    y += 35
+    scr.label("source", 10, y, 130)
+    scr.combo(f"{rc}wave_trig_sel", 140, y, 120, CORE_TRIG_SEL)
+    scr.update(f"{rc}wave_trig_sel:RBV", 270, y, 60)
+    scr.label("count", 350, y, 60)
+    scr.update(f"{rc}trig_count:RBV", 410, y, 110)
+    y += 38
+    scr.label("internal rate [Hz]", 10, y, 130)
+    scr.entry("$(P):trigger:rate_hz", 140, y, 120, 3, "$(pv_name): internal trigger rate, 0 = off")
+    scr.update("$(P):trigger:rate_hz:RBV", 270, y, 110, 3)
+    y += 38
+    scr.label("delay [4 ns]", 10, y, 130)
+    scr.entry(f"{rc}trigger_delay", 140, y, 120)
+    scr.update(f"{rc}trigger_delay:RBV", 270, y, 110)
+    y += 38
+    scr.write_button(
+        "CW apply (all DACs)", f"{rc}sync_ctrl", 4, 10, y, 200,
+        "sync_ctrl bit 2: staged modes and CW values of every DAC become active on the same clock (as DAC:apply)",
+    )  # fmt: skip
+    scr.write_button(
+        "Arm all captures", f"{rc}sync_ctrl", 8, 220, y, 200,
+        "sync_ctrl bit 3: arms every capture on the same clock (the IOC arms them itself after each read)",
+    )  # fmt: skip
+    y += 50
+
+    scr.label("Permits and status", 10, y, 300, bold=True)
+    y += 35
+    for k, name in enumerate(CORE_STATUS):
+        xx, yy = 10 + 300 * (k % 2), y + 34 * (k // 2)
+        scr.led(f"{rc}{name}:RBV", xx, yy)
+        scr.label(name, xx + 40, yy, 250)
+    y += 34 * ((len(CORE_STATUS) + 1) // 2) + 4
+    scr.label("ext permit bypass", 10, y, 130)
+    scr.bool_button(f"{rc}ext_permit_bypass", 140, y)
+    scr.led(f"{rc}ext_permit_bypass:RBV", 250, y)
+    y += 50
+
+    scr.label("DAC routing (dac_src: the drive each DAC adds to its waveform)", 10, y, 600, bold=True)
+    y += 35
+    y = table(scr, y, [("DAC", 10, 60), ("drive added", 80, 330), ("active", 420, 110)])
+    for ch in range(n_dacs):
+        yy = y + 34 * ch
+        scr.label(f"DAC{ch}", 10, yy, 60, bold=True)
+        scr.choice(f"{rc}DAC{ch}:src", 80, yy, 330)
+        scr.update(f"{rc}DAC{ch}:src:RBV", 420, yy, 110)
+    y += 34 * n_dacs
+    scr.label("dac_src (2 bits per DAC: 1 drive 0, 2 drive 1)", 10, y, 320)
+    scr.entry(f"{rc}dac_src", 330, y, 90)
+    scr.update(f"{rc}dac_src:RBV", 430, y, 90)
+
+    # right column: the two loops
+    x0, y = 640, 80
+    cols = [("Loop", x0, 170), ("loop 0", x0 + 175, 200), ("loop 1", x0 + 400, 200)]
+    y = table(scr, y, cols)
+    for k, (label, reg, kind) in enumerate(CORE_LOOP_ROWS):
+        yy = y + 36 * k
+        scr.label(label, x0, yy, 170)
+        for n in (0, 1):
+            pv = rc + reg.format(n=n)
+            xx = x0 + 175 + 225 * n
+            if kind == "w":
+                scr.entry(pv, xx, yy, 95)
+                scr.update(f"{pv}:RBV", xx + 100, yy, 95)
+            elif kind == "b":
+                scr.bool_button(pv, xx, yy, w=95)
+                scr.led(f"{pv}:RBV", xx + 130, yy)
+            elif kind == "adc":
+                scr.combo(pv, xx, yy, 95, [f"ADC{k}" for k in range(n_adcs)])
+                scr.update(f"{pv}:RBV", xx + 100, yy, 95)
+            else:
+                scr.update(f"{pv}:RBV", xx + 100, yy, 95)
+    y += 36 * len(CORE_LOOP_ROWS) + 10
+    scr.label("feed-forward length [rows]", x0, y, 200)
+    scr.entry(f"{rc}ff_length", x0 + 200, y, 95)
+    scr.update(f"{rc}ff_length:RBV", x0 + 300, y, 95)
+    return scr
+
+
+def rf_control():
+    """axil_rf_control (mimo_mts* and als_llrf_mts IOCs; also inside axil_llrf): trigger source, enables, pulse."""
+    rc = "$(P):rf_control:"
+    scr = Screen("RF control", 640)
+    scr.title("$(P) RF control (axil_rf_control)")
+    scr.label(
+        "MIMO and als_llrf_mts IOCs. The IOCs of the uspas_llrf core (llrf_mts_5g) have none of these: their trigger, "
+        "drive enables and pulse are on llrf_loop.bob.",
+        10, 45, 620, 40,
+    )  # fmt: skip
+    y = 95
+    scr.label("trigger source", 10, y, 150)
+    scr.combo(f"{rc}trig_sel", 160, y, 140, ["Int", "EVR", "Ext"])
+    scr.update(f"{rc}trig_sel:RBV", 310, y, 80)
+    y += 38
+    scr.label("internal rate [Hz]", 10, y, 150)
+    scr.entry("$(P):trigger:rate_hz", 160, y, 140, 3, "$(pv_name): internal trigger rate, 0 = off")
+    scr.update("$(P):trigger:rate_hz:RBV", 310, y, 110, 3)
+    y += 38
+    for bit, text in ((0, "DAC enable"), (1, "pulse enable")):
+        scr.label(text, 10, y, 150)
+        scr.bool_button(f"{rc}dac_enable", 160, y, bit=bit)
+        scr.led(f"{rc}dac_enable:RBV", 270, y, bit=bit)
+        y += 38
+    scr.label("pulse length [4 ns]", 10, y, 150)
+    scr.entry(f"{rc}pulse_length", 160, y, 90)
+    scr.update(f"{rc}pulse_length:RBV", 260, y, 90)
+    scr.slider(f"{rc}pulse_length", 360, y, 270, 0, 8000)
     return scr
 
 
@@ -444,7 +646,9 @@ def main():
     screens = (
         ("dac_control", dac_control(args.channels)),
         ("rfdc_nco", rfdc_nco(args.channels)),
-        ("llrf_loop", llrf_loop()),
+        ("llrf_loop", llrf_loop(args.channels, args.channels)),
+        ("llrf_loop_axil", llrf_loop_axil()),
+        ("rf_control", rf_control()),
         ("ffe", ffe()),
     )
     for name, scr in screens:
