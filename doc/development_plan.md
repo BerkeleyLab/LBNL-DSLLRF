@@ -149,7 +149,11 @@ the CPU.
 
 ## 3. `llrf_mts_5g`: the LLRF core with per-DAC `wave_gen` and per-ADC `wave_cap`
 
-**State.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
+**State (2026-12-20).** Stage 1 for the ZCU208 is merged (MR !62): `llrf_mts_5g` built with timing met, and checked on
+the hardware by `test_ioc_llrf5g.py` (through the IOC) and `test_llrf5g.py` (38/38 on the fully looped back board:
+drive routing, 30 µs waveforms, common arm and trigger). The LBL208 build, the closed loop and decimation 20 remain.
+
+**Before.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
 and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
 `mimo_mts*` overlays have per-DAC generators and banked captures, and no feedback DSP. The `uspas_llrf` core
 (`llrf_core_ip`) is piloted in `als_llrf_core_mts`, at 5 GS/s with decimation and interpolation 10 (item 16): timing
@@ -187,8 +191,8 @@ and per-ADC `wave_cap` of `mimo_mts_5g`, and the EVR, UI board and front end (LB
   and 320-bit rows; adapt and check them in simulation.
 - Generate the core with `--n-in 8` (`--samp-in 2 --samp-out 4`); check its resources with 8 inputs. Core: the
   `uspas_llrf_core` repository (gitlab.lbl.gov/uspas-llrf/uspas_llrf_core) at dc4ae2f, the D46 core with
-  `LB_RD_PIPE` generalized; core issues go to that project. Switch to `uspas-llrf-core==0.1.0` from PyPI once
-  core-v0.1.0 is tagged.
+  `LB_RD_PIPE` generalized; core issues go to that project. core-v0.1.0 is released on PyPI (2026-12-20): build with
+  `uspas-llrf-core==0.1.0` and check that the generated core is the one of dc4ae2f.
 - Block design `designs/{ZCU208,LBL208}/llrf_mts_5g` from `mimo_mts_5g` (RFDC, MTS, per-DAC and per-ADC chains,
   front end) with the RFDC at decimation and interpolation 10 as in `als_llrf_core_mts`, the core, `dac_drive_sel`
   per DAC, and the EVR (GTY), UI board and `pulse_gen` of `als_llrf_core_mts` with their timing constraints.
@@ -199,6 +203,17 @@ and per-ADC `wave_cap` of `mimo_mts_5g`, and the EVR, UI board and front end (LB
   `PVs.md`), Phoebus pages.
 - CW mode as well as pulsed. Keep the ADC interleaving calibration frozen in both (MR !37).
 - Hardware (drive 0 to DAC6, seen on ADC7 through the loopback, then to another DAC), then the closed loop.
+- **Retire `als_llrf_core_mts`** (the pilot of item 16), once `llrf_mts_5g` covers both boards: remove
+  `designs/{ZCU208,LBL208}/als_llrf_core_mts`, the `ALS_LLRF_CORE_*` configs and the `AlsLlrfCore*` IOC classes of
+  `mimo_mts/ioc/core_iocs.py` (the `llrf_mts_5g` IOC and `LlrfCoreIoc` stay), and reword the pointers to it in the
+  `llrf_mts_5g` Makefile, README and Tcl, in `drivers/llrf_core.py` and in `core_iocs.py`. The pilot's built
+  `als_llrf_core_mts.{bit,hwh}` leave `mimo_mts/overlays/`.
+- **`ALS_LLRF_ZCU208` and `ALS_LLRF_LBL208` use `llrf_mts_5g.bit`** (`mimo_mts/config.py`: the entries now point at
+  `als_llrf_mts.bit`; the ZCU208 one first, as its overlay is built, the LBL208 one after the `llrf_mts_5g` build for
+  that board). The config carries the pilot's settings (5 GS/s, decimation and interpolation 10, MTS targets ADC 130 /
+  DAC 420, `LMX2594_5G.tcs`) and `LLRF_5G_ZCU208` merges into it. The `ALS_LLRF_*` IOC classes and entry points
+  (`llrf-{zcu208,lbl208}-ioc`) then run the core IOCs (`LlrfCoreIoc`, `core_iocs.py`), so `als_llrf_mts`,
+  `axil_llrf` and its IOC code have no user left: they follow the 4 GSPS overlays out (Related open work).
 - Later stage, decimation 20: RFDC fabric clock 250 MHz from `MTSclkwiz`'s existing 250 MHz output (the LMK's
   500 MHz PL clock is unchanged), one sample per clock, the core's averager and interpolator pass-through,
   `wave_gen`/`wave_cap` on the stream without clock converters. First a clocking and MTS test on its own (no core).
