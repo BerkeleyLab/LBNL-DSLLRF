@@ -20,13 +20,16 @@ first steps and open questions. Update this file as items progress; repository c
 | 12 | `mimo_mts_max`: DAC at 7 GSPS (MTS maximum) with per-DAC `wave_gen` | 2 | medium |
 | 13 | NCO phase repeatability per DAC and ADC (MIMO phase coherence) | – | medium |
 | 14 | `mimo_mts_5g`: common capture arm, `dac_enable` gating of the DAC outputs — done | 2 | small |
-| 15 | LBL208 analog front end in the IOC and Phoebus (attenuators, power, sensors) | – | small |
+| 15 | LBL208 analog front end in the IOC and Phoebus (attenuators, power, sensors) — steps 1–2 done | – | small |
 | 16 | ALS LLRF at 5 GSPS: `als_llrf_mts` at Fs = 10·f_ref, decimation 10 | 9 (5 GSPS part) | medium |
 
-Next in line: the LBL208 front end in the IOC and Phoebus (15), then the ADC calibration reruns (9) on both
-boards, now including 5 GSPS. Their 5 GSPS spur measurements decide how the ALS LLRF application moves to 5 GSPS
-(16, the route the calibration findings recommend). Item 3, `llrf_mts_5g`, follows the core pilot of item 16. Items 4 and 5 both change the Vivado flow; doing the tool upgrade first avoids
-building the DFX flow twice. Items 2, 3, 5 and 16 add PVs: regenerate `PVs.md` with them.
+Next in line: the ADC calibration reruns (9) on both boards, now including 5 GSPS, after finding the cause of the LBL208
+`test_ioc_dac.py` failures (item 8, open); the front-end map of the other channels (15, step 3) follows the loopback
+cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208; next the LBL208 build and the closed loop, then the
+`ALS_LLRF_*` configs move to it and `als_llrf_core_mts` retires, then decimation 20. The 5 GSPS spur measurements of
+item 9 decide how the ALS LLRF application moves to 5 GSPS (16, the route the calibration findings recommend). Items 4
+and 5 both change the Vivado flow; doing the tool upgrade first avoids building the DFX flow twice. Items 2, 3, 5 and
+16 add PVs: regenerate `PVs.md` with them.
 
 ## 1. Upgrade cocotb to 2.1
 
@@ -339,6 +342,13 @@ DAC6 → ADC7 through the 3 GHz filters, RX slice 4 attenuators 0/1 at 20/2 dB. 
 (`--rf-mhz 3000 --pairs 6:7 --atten 4:0=20,4:1=2`) 10/10; `test_ioc_dac.py --rf-mhz 3000 --pairs 6:7` 17/17 (CW
 phase step +89.66°, amplitude ratio 0.506, trigger-to-ADC latency 196 ns, 190 ns on the ZCU208).
 
+*Open (14 Dec 2026):* the same `test_ioc_dac.py --rf-mhz 3000 --pairs 6:7` now passes 15/17, reproducibly (attenuators
+by channel, `ffe:ADC7:att0/att1` at 20/2 dB): every capture read has a 3.5° residual from the phase ramp (limit 2°), and
+the CW step amplitude ratio is 0.47 (0.50 ± 0.02); at 2973 MHz, with a weaker loopback, 12/17. Item 15 does not touch
+the DAC/ADC path; the cause is not known. A coherent component about 31 dB below DAC6 fits the ratio, for example
+crosstalk from the seven other DACs, which run CW during the check; it does not explain the residual. Next: a
+one-DAC-at-a-time crosstalk table in `test_ioc_dac.py`, with the DACs that are not looped back off during the CW checks.
+
 ## 9. Rerun the ADC calibration tests on ZCU208 and LBL208
 
 **Goal.** Close the open hardware questions of `doc/adc_calibration_findings.md` and measure the 5 GSPS case.
@@ -353,7 +363,8 @@ phase step +89.66°, amplitude ratio 0.506, trigger-to-ADC latency 196 ns, 190 n
 - Move the helpers duplicated between the calibration notebooks (capture with trigger wait, spectrum, interleaving
   spur levels, front-end attenuation) into `mimo_mts/utils/adc_cal_test.py` first.
 - On the LBL208 the 5 GSPS case goes through the front end: the DAC6 → ADC7 loopback at 3 GHz (3 GHz filters,
-  slice 4 attenuators 20/2 dB, as in the item 8 check). Other channels need the loopback cable moved.
+  `ffe:ADC7:att0/att1` at 20/2 dB, as in the item 8 check). Other channels need the loopback cable moved
+  (`test_ffe_map.py` checks the front-end map of the new pair).
 - Update `doc/adc_calibration_findings.md`: boot-policy results against 0.1°, the 5 GSPS spur positions, and what
   remains (pilot tone). The 5 GSPS result is the go/no-go for item 16.
 
@@ -502,45 +513,44 @@ the all-ones waveform; `test_ioc_dac.py` 39/39 twice, the capture-read check wit
 
 ## 15. LBL208 analog front end in the IOC and Phoebus
 
-**State.** The LBL208 overlays (`als_llrf_mts`, `mimo_mts_5g`) have `frontend_control_axi`; `FrontendControl`
-(`mimo_mts/drivers/frontend_control.py`) sets the HMC1122 attenuators (write-only) and the common power switch and
-reads the three INA239 sensors of each slice (0–2 and 4–7; RX on 4–7; slice 3's chip select is the power switch), but
-only from Python (`ol.ffe`). The IOCs boot the RX attenuators at 31.5 dB and expose nothing of the front end. The
-ADC-to-slice mapping is unverified (see Related open work).
+**State.** Steps 1 and 2 done (MR !55, 14 Dec 2026); step 3 done for the DAC6 → ADC7 loopback, open for the other
+channels. The LBL208 overlays (`als_llrf_mts`, `mimo_mts_5g`) have `frontend_control_axi`; `FrontendControl`
+(`mimo_mts/drivers/frontend_control.py`) sets the HMC1122 attenuators (write-only), switches the common power and reads
+the three INA239 sensors of each slice. On the Rev0 interposer the chip select of slice 3 is the power enable, so
+`Slice_DAC_0_1` (DAC0, DAC1) has no SPI bus.
 
 **Steps.**
-1. Hardware level, independent of the mapping: PVs per slice and attenuator (setpoint in dB, readback of the last
-   written value), slice presence, the power switch, sensor voltages, currents and temperatures (periodic scan), in a
-   front-end mixin used by `AlsLlrfLBL208` and `Mimo5GLBL208`. `PVs.md` regenerated.
-2. A generated Phoebus page (`epics/gen_screens.py` → `ffe.bob`) with a button on `waveforms.bob`.
-3. Channel level, after verifying the mapping with the loopback cable on each channel: per-ADC and per-DAC
-   attenuation helpers in `FrontendControl` and the matching PVs (the helpers and PVs are in; the map is verified for
-   ADC7 only).
+1. ~~Hardware level~~ *done*: PVs per attenuator (setpoint in dB, readback of the last written value), slice presence,
+   the power switch, sensor voltages, currents and temperatures (periodic scan), in `FrontendIoc`, a base of
+   `AlsLlrfLBL208` and `Mimo5GLBL208`. `PVs.md` regenerated.
+2. ~~Phoebus page~~ *done*: `epics/gen_screens.py` → `ffe.bob`, with a button on `waveforms.bob`.
+3. Channel level: per-ADC and per-DAC attenuation in `FrontendControl` (`set_attenuation()`, the map `SLICE_CHANNELS`)
+   and PVs by channel, *done*; the map is verified for ADC7 and DAC6. Verify the other channels with
+   `mimo_mts/tests/test_ffe_map.py` as the loopback cable moves.
 
-**Done when** the attenuators and sensors of both LBL208 overlays are set and read from Phoebus, and (step 3) the
-per-channel attenuation is verified on every ADC.
+**Done when** the attenuators and sensors of both LBL208 overlays are set and read from Phoebus (done), and the
+per-channel attenuation is verified with `test_ffe_map.py` on every ADC and on the DACs with an SPI slice (DAC2–7).
+DAC2–5 need their slices reseated first (the Rev0 slice-to-interposer contact is unreliable; Rev1 fixes it), and DAC0/1
+have no attenuator access on Rev0.
 
-**In progress** (branch `feature/lbl208-ffe-ioc`): steps 1 and 2. `FrontendIoc` (`mimo_mts/ioc/frontend_ioc.py`), a base
-of `AlsLlrfLBL208` and `Mimo5GLBL208` (the ZCU208 builds of the same block designs also contain `frontend_control_axi`,
-so the PVs come with the IOC class): `ffe:power`, `ffe:rx_att`, the attenuators by converter channel,
-`ffe:ADC{n}:att{0,1}` (2 per ADC, 1 on Rev1) and `ffe:DAC{n}:att0`, with the last written value as RBV (NaN until
-written), and per slice, named by its converter pair as on the Rev1 interposer (`Slice_ADC_0_1`, ...), `present:RBV` and
-the INA239 readings (`sensor{k}:{voltage,current,temperature}`, scanned every 2 s, one slice at a time between other
-callbacks), `ffe:status`. The channel map is `FrontendControl.SLICE_CHANNELS` (also `set_attenuation("ADC", n, ...)`):
-an RX slice carries 2 ADCs with 2 attenuators each (pre/post filter), a TX slice 2 DACs with 1 each; the interposer
-reverses the order of the original table on both sides, verified for ADC7 (SPI slice 4, attenuators 0–1) and DAC6 (SPI
-slice 0, attenuator 1) with the DAC6 -> ADC7 loopback (`mimo_mts/tests/test_ffe_map.py`: with every attenuator at 10 dB,
-raising `ADC7:att0`, `ADC7:att1` or `DAC6:att0` by 10 dB lowers ADC7 by 9.5 dB, any other attenuator by 0.0 dB), assumed
-for the other channels; `test_ffe_map.py` checks the other pairs when the cable moves. `FrontendControl.power_up()`
-(overlay load, power on) re-initializes the slices and sets every attenuator, RX and TX, to 31.5 dB, after the chips'
-power-up latch (about 200 ms). `epics/ffe.bob` (generated), opened from `waveforms.bob`. LBL208 check (2026-12-14): IOC
-up, power, presence (the RX slices and `Slice_DAC_6_7`; the other TX slices not seated), sensors, attenuators by channel
-(`ADC7:att{0,1}`, `DAC6:att0`) as expected. The HMC1122 has no readback (RBV = last value written); the DAC6 attenuator,
-never written, appeared to be at 31.5 dB (writing 31.5 changed nothing, 15.5 raised the loopback), although its PUP pins
-are wired for the 16 dB state; that fits LE (an MCP23 output) being high at power-up, when D0–D5 set it.
-`test_ioc_dac.py --rf-mhz 3000 --pairs 6:7` 15/17: torn-read residual 3.5° on every read, CW step amplitude ratio 0.47
-(crosstalk of about −31 dB from the other DACs fits); the same at 2973 MHz with a weaker loopback. Open: the map of the
-other channels (step 3); the two test failures.
+**Done** (MR !55, 14 Dec 2026): steps 1 and 2, and step 3 for DAC6 → ADC7. `FrontendIoc`
+(`mimo_mts/ioc/frontend_ioc.py`; the ZCU208 builds of the same block designs also contain `frontend_control_axi`, so the
+PVs come with the IOC class, not with `ol.ffe`): `ffe:power`, `ffe:rx_att`, the attenuators by converter channel,
+`ffe:ADC{n}:att{0,1}` (2 per ADC, pre/post filter; 1 on Rev1) and `ffe:DAC{n}:att0` (DAC2–7), with the last written
+value as RBV (NaN until written; the HMC1122 has no readback), and per slice, named by its converter pair as on the Rev1
+interposer (`Slice_ADC_0_1`, ...; all 8, `Slice_DAC_0_1` always absent), `present:RBV` and the INA239 readings
+(`sensor{k}:{voltage,current,temperature}`, scanned every 2 s, one slice at a time between other callbacks),
+`ffe:status`. `epics/ffe.bob` lists all 8 ADCs and 8 DACs with their slice, presence and attenuators, and the sensors of
+every slice. The Rev0 interposer reverses the channel order of the original table (`doc/lbl208/als_llrf_mts_ffe.ipynb`,
+now updated) on both sides. `test_ffe_map.py` checks the map on a loopback: with every attenuator at 10 dB it raises
+each attenuator PV by 10 dB in turn; for DAC6 → ADC7 at 3000 MHz only `ADC7:att0`, `ADC7:att1` (−10.4 dB) and
+`DAC6:att0` (−10.3 dB) change ADC7, the other 19 by 0.0 dB. `FrontendControl.power_up()` (overlay load, power on)
+re-initializes the slices and sets every attenuator, RX and TX, to 31.5 dB, after the chips' power-up latch (about 200
+ms). LBL208 check: power and power cycle, presence (the RX slices and `Slice_DAC_6_7`; the other TX slices not seated),
+sensors (5.0 V, −85 mA, 39 °C), the Phoebus page with the loopback level. Before this item the DAC6 attenuator was never
+written, yet behaved as 31.5 dB (writing 31.5 changed nothing, 15.5 raised the loopback) although its PUP pins are wired
+for a mid state: that fits LE (an MCP23 output) being high at power-up, when D0–D5 set the state. The `test_ioc_dac.py`
+failures on this loopback are under item 8.
 
 ## 16. ALS LLRF at 5 GSPS
 
@@ -577,10 +587,6 @@ captures clean; MTS minimums ADC 100, DAC 400 samples. Closed loop moves to item
   stays.
 - ADC calibration, longer term: pilot-tone injection (one spare DAC, splitter, a coupler per phase-critical ADC)
   for training at boot (item 9 covers the reruns).
-- LBL208 analog front end: the ADC-to-RX-slice mapping is apparently reversed on the hardware (loopback on ADC7 is
-  controlled by slice 4, attenuators 0/1, which `doc/lbl208/als_llrf_mts_ffe.ipynb` maps to ADC0). Verify all channels,
-  fix the map, and add a per-ADC attenuation helper to `FrontendControl` (and IOC PVs) that uses the verified
-  mapping, configurable per board (item 15, step 3).
 
 ## References
 
