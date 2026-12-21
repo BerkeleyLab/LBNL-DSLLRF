@@ -1,7 +1,7 @@
 # ALS LLRF core MTS overlay (pilot)
 
 `als_llrf_mts` with its LLRF block replaced by `axil_llrf_core` (`designs/ip/rtl/axil_llrf_core.v`): the generated
-`llrf_core_ip` of [uspas_llrf](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf) behind the same block-design ports, in
+`llrf_core_ip` of [uspas_llrf_core](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf_core) (formerly in uspas_llrf) behind the same block-design ports, in
 place of `axil_rf_control` and `llrf_dsp`. This is the pynq_llrf pilot of the core (uspas_llrf plan step 19e); the
 production overlay stays `als_llrf_mts`, which is also the "before" build for comparing utilization and timing.
 

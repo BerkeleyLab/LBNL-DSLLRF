@@ -28,7 +28,7 @@ RTL_SRC += $(BEDROCK_DIR)/dsp/data_xdomain.v $(BEDROCK_DIR)/dsp/flag_xdomain.v $
 # The IP, generated for the streams the block design gives the LLRF block (S_AXIS_SAMP_NUM=2, M_AXIS_SAMP_NUM=4),
 # with its modules renamed (ulc_*) so they don't clash with pulse_gen, dsp_core and the bedrock files above.
 CORE_IP   = core_ip
-CORE_ARGS = --prefix ulc_ --io axis --n-in 1 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock $(abspath $(BEDROCK_DIR))
+CORE_ARGS = --prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock $(abspath $(BEDROCK_DIR))
 # core_ip.mk lists the IP's files; make generates the IP and restarts when it is missing
 ifeq ($(filter clean,$(MAKECMDGOALS)),)
 include core_ip.mk

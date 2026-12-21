@@ -6,6 +6,10 @@ from pynq import DefaultIP
 
 from mimo_mts.drivers.rf_control import CORDIC_GAIN
 
+# sync_ctrl bits (the positions of axil_rf_control's dac_enable): a 0 to 1 write pulses the output for one clock
+SYNC_CW_APPLY = 1 << 2
+SYNC_CAPTURE_ARM = 1 << 3
+
 # The core's drive and receive paths are 18-bit; the block design's streams are 16-bit (2 bits dropped).
 CORE_SHIFT = 2
 
@@ -59,6 +63,30 @@ class LlrfCore(DefaultIP):
         if not lo <= value <= hi:
             raise ValueError(f"{name}: {value} out of range [{lo}, {hi}]")
         self.write(reg["address_offset"], value & ((1 << reg["width"]) - 1))
+
+    def dac_source(self, dac):
+        """The drive that a DAC adds to its waveform: 0 none, 1 drive 0, 2 drive 1."""
+        return (self.read_reg("dac_src") >> (2 * dac)) & 3
+
+    def set_dac_source(self, dac, source):
+        """Choose the drive that a DAC adds to its waveform (0 none, 1 drive 0, 2 drive 1); other DACs keep theirs."""
+        if source not in (0, 1, 2):
+            raise ValueError(f"DAC source {source}: 0 (none), 1 (drive 0) or 2 (drive 1)")
+        reg = self.read_reg("dac_src") & ~(3 << (2 * dac))
+        self.write_reg("dac_src", reg | (source << (2 * dac)))
+
+    def _pulse_sync(self, bit):
+        self.write_reg("sync_ctrl", 0)
+        self.write_reg("sync_ctrl", bit)
+        self.write_reg("sync_ctrl", 0)
+
+    def pulse_capture_arm(self):
+        """Arm every axi_wave_cap on the same clock (one-shot captures start on the next trigger)."""
+        self._pulse_sync(SYNC_CAPTURE_ARM)
+
+    def pulse_cw_apply(self):
+        """Make the staged mode and CW value of every axil_wave_gen active on the same clock."""
+        self._pulse_sync(SYNC_CW_APPLY)
 
     def snapshot(self):
         """Take a snapshot of the dsp status bank; reads of its other registers return it."""

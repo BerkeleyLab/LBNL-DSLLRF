@@ -23,6 +23,9 @@ IP_DIR = Path(__file__).resolve().parent / "ip"
 SAMP_DW, SAMP_IN, SAMP_OUT = 16, 2, 4
 SHIFT = 2  # the core's 18-bit baseband to and from the streams' 16-bit samples
 FF_LENGTH = 1 << 18  # word address of the shell's ff_length register (byte 0x100000)
+DAC_SRC = FF_LENGTH + 1  # and its dac_src register (byte 0x100004)
+SYNC_CTRL = FF_LENGTH + 2  # and sync_ctrl (byte 0x100008)
+N_DAC = 8
 WAVE_TRIG_EXT, WAVE_TRIG_SOFT, WAVE_TRIG_EVR = 1, 2, 3
 
 
@@ -161,7 +164,7 @@ async def test_registers(dut):
     await tb.lb.write(FF_LENGTH, 0xABCD_1234)
     assert await tb.lb.read(FF_LENGTH) == 0x1234
     assert dut.pulse_length.value == 0x1234
-    assert await tb.lb.read(FF_LENGTH + 1) == 0
+    assert await tb.lb.read(FF_LENGTH + 2) == 0
     await tb.verify_init_regs()
     # the core's word 0 is not the shell's
     await tb.lb.write_reg("trigger_delay", 0x55)
@@ -176,6 +179,52 @@ async def test_registers(dut):
         assert await tb.lb.read_reg("trigger_delay") == v ^ 0xFFFF, k
     rd = [cocotb.start_soon(tb.lb.read(FF_LENGTH)), cocotb.start_soon(tb.lb.read_reg("trigger_delay"))]
     assert [await r for r in rd] == [vals[-1], vals[-1] ^ 0xFFFF]
+
+
+@cocotb.test(timeout_time=300, timeout_unit="us")
+async def test_dac_src(dut):
+    """dac_src: 2 bits per DAC, 0 at reset, independent of ff_length, the width of N_DAC DACs."""
+    tb = TB(dut)
+    await tb.write_init_regs()
+    assert await tb.lb.read(DAC_SRC) == 0
+    assert dut.dac_src.value == 0
+    pattern = sum(src << (2 * n) for n, src in enumerate([1, 2, 0, 1, 2, 2, 1, 0]))
+    await tb.lb.write(DAC_SRC, 0xFFFF_0000 | pattern)  # bits above the 2 * N_DAC fields are dropped
+    assert await tb.lb.read(DAC_SRC) == pattern
+    assert dut.dac_src.value == pattern
+    await tb.lb.write(FF_LENGTH, 0x1234)
+    assert await tb.lb.read(DAC_SRC) == pattern
+    assert await tb.lb.read(FF_LENGTH) == 0x1234
+    assert dut.dac_src.value.to_unsigned() >> (2 * N_DAC) == 0
+
+
+@cocotb.test(timeout_time=300, timeout_unit="us")
+async def test_sync_ctrl(dut):
+    """sync_ctrl: a 0 to 1 write of bit 2 / bit 3 pulses cw_apply / capture_arm for one clock; the bits read back."""
+    tb = TB(dut)
+    await tb.write_init_regs()
+    assert await tb.lb.read(SYNC_CTRL) == 0
+    seen = {"cw_apply": 0, "capture_arm": 0}
+
+    async def watch():
+        while True:
+            await RisingEdge(dut.clk)
+            for k in seen:
+                seen[k] += int(getattr(dut, k).value)
+
+    cocotb.start_soon(watch())
+    await tb.lb.write(SYNC_CTRL, 0xFFFF_FFFC)  # only bits 3:2 exist
+    await ClockCycles(dut.clk, 10)
+    assert seen == {"cw_apply": 1, "capture_arm": 1}
+    assert await tb.lb.read(SYNC_CTRL) == 0b1100
+    await tb.lb.write(SYNC_CTRL, 0b1100)  # still high: no new pulse
+    await ClockCycles(dut.clk, 10)
+    assert seen == {"cw_apply": 1, "capture_arm": 1}
+    await tb.lb.write(SYNC_CTRL, 0b0100)
+    await tb.lb.write(SYNC_CTRL, 0b1100)
+    await ClockCycles(dut.clk, 10)
+    assert seen == {"cw_apply": 1, "capture_arm": 2}
+    await tb.lb.write(SYNC_CTRL, 0)
 
 
 @cocotb.test(timeout_time=300, timeout_unit="us")
