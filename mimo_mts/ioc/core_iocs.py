@@ -17,9 +17,11 @@ Run on the board (no entry point while this is a pilot):
 import argparse
 import logging
 
+from softioc import builder
+
 from mimo_mts.drivers.llrf_core import LlrfCore
 from mimo_mts.ioc.app_iocs import AlsLlrfLBL208, AlsLlrfZCU208
-from mimo_mts.ioc.base_ioc import MimoMtsIoc
+from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,9 @@ class CoreRegisterMap:
         value = int(value)
         if self._core.regs[name]["signed"] and value >= 1 << 31:
             value -= 1 << 32
+        if name == "sync_ctrl":  # strobes: each write pulses its bits (rf_control:sync_ctrl 4 = cw_apply, 8 = arm)
+            self._core.pulse_sync(value)
+            return
         self._core.write_reg(name, value)
 
 
@@ -125,13 +130,52 @@ class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
     llrf_mts_5g: the core with the per-DAC waveform generators and per-ADC-stream captures of mimo_mts_5g (the DAC*:
     and ADC* PVs of those IOCs). Each DAC adds the core's drive 0 or 1 to its waveform as set by rf_control:dac_src
     (2 bits per DAC: 0 none, 1 drive 0, 2 drive 1; all 0 at boot). The common capture arm and CW apply are bits of
-    rf_control:sync_ctrl, pulsed by the overlay (arm_captures(), apply_dac_settings()).
+    rf_control:sync_ctrl, pulsed by the overlay (arm_captures(), apply_dac_settings()); a write of the PV pulses
+    the bits written.
+
+    rf_control:DAC{n}:src (+ :RBV): the drive DAC n adds to its waveform (none, drive 0, drive 1), the two bits of
+    DAC n in rf_control:dac_src.
     """
+
+    DAC_SOURCES = {"ZRST": "none", "ONST": "drive 0", "TWST": "drive 1"}
 
     def __init__(self, **kwargs):
         kwargs.setdefault("ol_name", "LLRF_5G_ZCU208")
         kwargs.setdefault("prefix", "ALS_LLRF_ZCU208")
         super().__init__(**kwargs)
+
+    def add_rf_control_pvs(self, prefix="rf_control:"):
+        super().add_rf_control_pvs(prefix)
+        core = self.ol.rf_control
+        for ch in range(self.ol.board.n_dacs):
+            name = f"{prefix}DAC{ch}:src"
+            src = core.dac_source(ch)
+            self.pvs_out[name] = builder.mbbOut(
+                name,
+                initial_value=src,
+                on_update=lambda value, ch=ch: self._set_dac_source(ch, value),
+                DESC=desc(f"DAC{ch}: drive added to its waveform"),
+                **self.DAC_SOURCES,
+            )
+            self.pvs_in[f"{name}:RBV"] = builder.mbbIn(
+                f"{name}:RBV", initial_value=src, DESC=desc(f"DAC{ch}: drive added (readback)"), **self.DAC_SOURCES
+            )
+
+    def _set_dac_source(self, ch, source):
+        core = self.ol.rf_control
+        core.set_dac_source(ch, int(source))
+        self.pvs_out["rf_control:dac_src"].set(core.read_reg("dac_src"), process=False)
+        logger.info("DAC%d source -> %s", ch, ("none", "drive 0", "drive 1")[int(source)])
+
+    def update_extra_rbvs(self):
+        """DAC{n}:src from dac_src, also after a write of rf_control:dac_src itself."""
+        core = self.ol.rf_control
+        for ch in range(self.ol.board.n_dacs):
+            src = core.dac_source(ch)
+            self.pvs_in[f"rf_control:DAC{ch}:src:RBV"].set(src)
+            out = self.pvs_out[f"rf_control:DAC{ch}:src"]
+            if out.get() != src:
+                out.set(src, process=False)
 
 
 IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208, "zcu208-5g": Llrf5GZCU208}

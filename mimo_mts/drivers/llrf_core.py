@@ -75,18 +75,19 @@ class LlrfCore(DefaultIP):
         reg = self.read_reg("dac_src") & ~(3 << (2 * dac))
         self.write_reg("dac_src", reg | (source << (2 * dac)))
 
-    def _pulse_sync(self, bit):
+    def pulse_sync(self, bits):
+        """One-clock pulses of the sync_ctrl strobes in bits (SYNC_CW_APPLY, SYNC_CAPTURE_ARM), on the same clock."""
         self.write_reg("sync_ctrl", 0)
-        self.write_reg("sync_ctrl", bit)
+        self.write_reg("sync_ctrl", bits)
         self.write_reg("sync_ctrl", 0)
 
     def pulse_capture_arm(self):
         """Arm every axi_wave_cap on the same clock (one-shot captures start on the next trigger)."""
-        self._pulse_sync(SYNC_CAPTURE_ARM)
+        self.pulse_sync(SYNC_CAPTURE_ARM)
 
     def pulse_cw_apply(self):
         """Make the staged mode and CW value of every axil_wave_gen active on the same clock."""
-        self._pulse_sync(SYNC_CW_APPLY)
+        self.pulse_sync(SYNC_CW_APPLY)
 
     def snapshot(self):
         """Take a snapshot of the dsp status bank; reads of its other registers return it."""

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <display version="2.0.0">
-  <name>LLRF loop</name>
-  <width>900</width>
-  <height>538</height>
+  <name>LLRF core</name>
+  <width>1260</width>
+  <height>1091</height>
   <widget type="label" version="2.0.0">
     <name>Title</name>
     <class>TITLE</class>
-    <text>$(P) LLRF amplitude and phase loops</text>
+    <text>$(P) LLRF core: drives, DAC routing, trigger and loops</text>
     <x use_class="true">0</x>
     <y use_class="true">0</y>
-    <width>900</width>
+    <width>1260</width>
     <height>40</height>
     <font use_class="true">
       <font name="Header 1" family="Liberation Sans" style="BOLD" size="22.0">
@@ -20,17 +20,17 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>rf_control registers (raw values: setpoints, gains and errors in DSP units); blue fields are read back.</text>
+    <text>rf_control registers of the uspas_llrf core (raw values in DSP units); blue fields and LEDs are read back. soft_drive0_enable also enables the DAC waveform generators.</text>
     <x>10</x>
     <y>45</y>
-    <width>880</width>
+    <width>1240</width>
     <height>25</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>Amplitude loop</text>
+    <text>Drives</text>
     <x>10</x>
     <y>80</y>
     <width>300</width>
@@ -44,78 +44,128 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>enable</text>
+    <text>drive 0 enable</text>
     <x>10</x>
     <y>115</y>
-    <width>90</width>
+    <width>130</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
   <widget type="bool_button" version="2.0.0">
     <name>Boolean Button</name>
-    <pv_name>$(P):rf_control:amp_loop_enable</pv_name>
+    <pv_name>$(P):rf_control:soft_drive0_enable</pv_name>
     <bit>0</bit>
     <labels_from_pv>false</labels_from_pv>
-    <x>100</x>
+    <x>140</x>
     <y>115</y>
     <width>100</width>
     <height>30</height>
   </widget>
   <widget type="led" version="2.0.0">
     <name>LED</name>
-    <pv_name>$(P):rf_control:amp_loop_enable:RBV</pv_name>
+    <pv_name>$(P):rf_control:soft_drive0_enable:RBV</pv_name>
     <bit>0</bit>
-    <x>210</x>
+    <x>250</x>
     <y>115</y>
     <width>30</width>
     <height>30</height>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>reset</text>
+    <text>enabled (permits)</text>
     <x>300</x>
     <y>115</y>
-    <width>60</width>
+    <width>140</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="bool_button" version="2.0.0">
-    <name>Boolean Button</name>
-    <pv_name>$(P):rf_control:amp_loop_reset</pv_name>
-    <bit>0</bit>
-    <labels_from_pv>false</labels_from_pv>
-    <x>360</x>
-    <y>115</y>
-    <width>100</width>
-    <height>30</height>
-  </widget>
   <widget type="led" version="2.0.0">
     <name>LED</name>
-    <pv_name>$(P):rf_control:amp_loop_reset:RBV</pv_name>
+    <pv_name>$(P):rf_control:drv0_enable_out:RBV</pv_name>
     <bit>0</bit>
-    <x>470</x>
+    <x>440</x>
     <y>115</y>
     <width>30</width>
     <height>30</height>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>setpoint</text>
+    <text>drive 1 enable</text>
     <x>10</x>
     <y>153</y>
-    <width>90</width>
+    <width>130</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:soft_drive1_enable</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>140</x>
+    <y>153</y>
+    <width>100</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:soft_drive1_enable:RBV</pv_name>
+    <bit>0</bit>
+    <x>250</x>
+    <y>153</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>enabled (permits)</text>
+    <x>300</x>
+    <y>153</y>
+    <width>140</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drv1_enable_out:RBV</pv_name>
+    <bit>0</bit>
+    <x>440</x>
+    <y>153</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>tx / rx phase offset</text>
+    <x>10</x>
+    <y>191</y>
+    <width>150</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
   <widget type="textentry" version="3.0.0">
     <name>Text Entry</name>
-    <pv_name>$(P):rf_control:amp_loop_setpoint</pv_name>
-    <x>100</x>
-    <y>153</y>
-    <width>110</width>
+    <pv_name>$(P):rf_control:tx_phase_offset</pv_name>
+    <x>160</x>
+    <y>191</y>
+    <width>90</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:rx_phase_offset</pv_name>
+    <x>260</x>
+    <y>191</y>
+    <width>90</width>
     <height>30</height>
     <precision>0</precision>
     <show_units>false</show_units>
@@ -124,66 +174,11 @@
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:amp_loop_setpoint:RBV</pv_name>
-    <x>215</x>
-    <y>153</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="scaledslider" version="2.0.0">
-    <name>Scaled Slider</name>
-    <pv_name>$(P):rf_control:amp_loop_setpoint</pv_name>
-    <x>340</x>
-    <y>153</y>
-    <width>300</width>
-    <height>30</height>
-    <show_minor_ticks>false</show_minor_ticks>
-    <show_hihi>false</show_hihi>
-    <show_high>false</show_high>
-    <show_low>false</show_low>
-    <show_lolo>false</show_lolo>
-    <minimum>0.0</minimum>
-    <maximum>78000.0</maximum>
-    <limits_from_pv>false</limits_from_pv>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>kp</text>
-    <x>10</x>
+    <pv_name>$(P):rf_control:tx_phase_offset:RBV</pv_name>
+    <x>360</x>
     <y>191</y>
     <width>90</width>
     <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:amp_loop_kp</pv_name>
-    <x>100</x>
-    <y>191</y>
-    <width>110</width>
-    <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:amp_loop_kp:RBV</pv_name>
-    <x>215</x>
-    <y>191</y>
-    <width>110</width>
-    <height>30</height>
     <background_color>
       <color name="Write_Background" red="128" green="255" blue="255">
       </color>
@@ -194,62 +189,13 @@
     <vertical_alignment>1</vertical_alignment>
     <wrap_words>false</wrap_words>
   </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>ki</text>
-    <x>340</x>
-    <y>191</y>
-    <width>40</width>
-    <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:amp_loop_ki</pv_name>
-    <x>380</x>
-    <y>191</y>
-    <width>110</width>
-    <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:amp_loop_ki:RBV</pv_name>
-    <x>495</x>
+    <pv_name>$(P):rf_control:rx_phase_offset:RBV</pv_name>
+    <x>460</x>
     <y>191</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>error</text>
-    <x>10</x>
-    <y>229</y>
     <width>90</width>
     <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:amp_loop_err:RBV</pv_name>
-    <x>100</x>
-    <y>229</y>
-    <width>110</width>
-    <height>30</height>
     <background_color>
       <color name="Write_Background" red="128" green="255" blue="255">
       </color>
@@ -262,36 +208,9 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>measured</text>
-    <x>340</x>
-    <y>229</y>
-    <width>80</width>
-    <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:amp_measured:RBV</pv_name>
-    <x>420</x>
-    <y>229</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>Phase loop</text>
+    <text>Trigger</text>
     <x>10</x>
-    <y>284</y>
+    <y>241</y>
     <width>300</width>
     <height>30</height>
     <font>
@@ -303,237 +222,483 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>enable</text>
+    <text>source</text>
     <x>10</x>
-    <y>319</y>
-    <width>90</width>
+    <y>276</y>
+    <width>130</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="bool_button" version="2.0.0">
-    <name>Boolean Button</name>
-    <pv_name>$(P):rf_control:phs_loop_enable</pv_name>
-    <bit>0</bit>
-    <labels_from_pv>false</labels_from_pv>
-    <x>100</x>
-    <y>319</y>
-    <width>100</width>
+  <widget type="combo" version="2.0.0">
+    <name>Combo Box</name>
+    <pv_name>$(P):rf_control:wave_trig_sel</pv_name>
+    <x>140</x>
+    <y>276</y>
+    <width>120</width>
     <height>30</height>
+    <items>
+      <item>Int</item>
+      <item>Ext</item>
+      <item>Soft</item>
+      <item>EVR</item>
+      <item>Always</item>
+      <item>Mixed</item>
+    </items>
+    <items_from_pv>false</items_from_pv>
   </widget>
-  <widget type="led" version="2.0.0">
-    <name>LED</name>
-    <pv_name>$(P):rf_control:phs_loop_enable:RBV</pv_name>
-    <bit>0</bit>
-    <x>210</x>
-    <y>319</y>
-    <width>30</width>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:wave_trig_sel:RBV</pv_name>
+    <x>270</x>
+    <y>276</y>
+    <width>60</width>
     <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>reset</text>
-    <x>300</x>
-    <y>319</y>
+    <text>count</text>
+    <x>350</x>
+    <y>276</y>
     <width>60</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="bool_button" version="2.0.0">
-    <name>Boolean Button</name>
-    <pv_name>$(P):rf_control:phs_loop_reset</pv_name>
-    <bit>0</bit>
-    <labels_from_pv>false</labels_from_pv>
-    <x>360</x>
-    <y>319</y>
-    <width>100</width>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:trig_count:RBV</pv_name>
+    <x>410</x>
+    <y>276</y>
+    <width>110</width>
     <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>internal rate [Hz]</text>
+    <x>10</x>
+    <y>314</y>
+    <width>130</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):trigger:rate_hz</pv_name>
+    <x>140</x>
+    <y>314</y>
+    <width>120</width>
+    <height>30</height>
+    <precision>3</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name): internal trigger rate, 0 = off</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):trigger:rate_hz:RBV</pv_name>
+    <x>270</x>
+    <y>314</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>3</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>delay [4 ns]</text>
+    <x>10</x>
+    <y>352</y>
+    <width>130</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:trigger_delay</pv_name>
+    <x>140</x>
+    <y>352</y>
+    <width>120</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:trigger_delay:RBV</pv_name>
+    <x>270</x>
+    <y>352</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="action_button" version="3.0.0">
+    <name>CW apply (all DACs)</name>
+    <actions>
+      <action type="write_pv">
+        <pv_name>$(P):rf_control:sync_ctrl</pv_name>
+        <value>4</value>
+        <description>CW apply (all DACs)</description>
+      </action>
+    </actions>
+    <text>CW apply (all DACs)</text>
+    <x>10</x>
+    <y>390</y>
+    <width>200</width>
+    <height>30</height>
+    <tooltip>sync_ctrl bit 2: staged modes and CW values of every DAC become active on the same clock (as DAC:apply)</tooltip>
+  </widget>
+  <widget type="action_button" version="3.0.0">
+    <name>Arm all captures</name>
+    <actions>
+      <action type="write_pv">
+        <pv_name>$(P):rf_control:sync_ctrl</pv_name>
+        <value>8</value>
+        <description>Arm all captures</description>
+      </action>
+    </actions>
+    <text>Arm all captures</text>
+    <x>220</x>
+    <y>390</y>
+    <width>200</width>
+    <height>30</height>
+    <tooltip>sync_ctrl bit 3: arms every capture on the same clock (the IOC arms them itself after each read)</tooltip>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Permits and status</text>
+    <x>10</x>
+    <y>440</y>
+    <width>300</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
   </widget>
   <widget type="led" version="2.0.0">
     <name>LED</name>
-    <pv_name>$(P):rf_control:phs_loop_reset:RBV</pv_name>
+    <pv_name>$(P):rf_control:drv0_enable_out:RBV</pv_name>
     <bit>0</bit>
-    <x>470</x>
-    <y>319</y>
+    <x>10</x>
+    <y>475</y>
     <width>30</width>
     <height>30</height>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>setpoint</text>
+    <text>drv0_enable_out</text>
+    <x>50</x>
+    <y>475</y>
+    <width>250</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drv1_enable_out:RBV</pv_name>
+    <bit>0</bit>
+    <x>310</x>
+    <y>475</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>drv1_enable_out</text>
+    <x>350</x>
+    <y>475</y>
+    <width>250</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drive_permit_in:RBV</pv_name>
+    <bit>0</bit>
     <x>10</x>
-    <y>357</y>
-    <width>90</width>
+    <y>509</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>drive_permit_in</text>
+    <x>50</x>
+    <y>509</y>
+    <width>250</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:phs_loop_setpoint</pv_name>
-    <x>100</x>
-    <y>357</y>
-    <width>110</width>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:slow_permit_in:RBV</pv_name>
+    <bit>0</bit>
+    <x>310</x>
+    <y>509</y>
+    <width>30</width>
     <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:phs_loop_setpoint:RBV</pv_name>
-    <x>215</x>
-    <y>357</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="scaledslider" version="2.0.0">
-    <name>Scaled Slider</name>
-    <pv_name>$(P):rf_control:phs_loop_setpoint</pv_name>
-    <x>340</x>
-    <y>357</y>
-    <width>300</width>
-    <height>30</height>
-    <show_minor_ticks>false</show_minor_ticks>
-    <show_hihi>false</show_hihi>
-    <show_high>false</show_high>
-    <show_low>false</show_low>
-    <show_lolo>false</show_lolo>
-    <minimum>-131072.0</minimum>
-    <maximum>131071.0</maximum>
-    <limits_from_pv>false</limits_from_pv>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>kp</text>
+    <text>slow_permit_in</text>
+    <x>350</x>
+    <y>509</y>
+    <width>250</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drive_permit_out:RBV</pv_name>
+    <bit>0</bit>
     <x>10</x>
-    <y>395</y>
-    <width>90</width>
+    <y>543</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>drive_permit_out</text>
+    <x>50</x>
+    <y>543</y>
+    <width>250</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:phs_loop_kp</pv_name>
-    <x>100</x>
-    <y>395</y>
-    <width>110</width>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:fast_permit_out:RBV</pv_name>
+    <bit>0</bit>
+    <x>310</x>
+    <y>543</y>
+    <width>30</width>
     <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:phs_loop_kp:RBV</pv_name>
-    <x>215</x>
-    <y>395</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>ki</text>
-    <x>340</x>
-    <y>395</y>
-    <width>40</width>
+    <text>fast_permit_out</text>
+    <x>350</x>
+    <y>543</y>
+    <width>250</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="textentry" version="3.0.0">
-    <name>Text Entry</name>
-    <pv_name>$(P):rf_control:phs_loop_ki</pv_name>
-    <x>380</x>
-    <y>395</y>
-    <width>110</width>
-    <height>30</height>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <tooltip>$(pv_name)</tooltip>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:phs_loop_ki:RBV</pv_name>
-    <x>495</x>
-    <y>395</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
-  </widget>
-  <widget type="label" version="2.0.0">
-    <name>Label</name>
-    <text>error</text>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:hpa_permit_out:RBV</pv_name>
+    <bit>0</bit>
     <x>10</x>
-    <y>433</y>
-    <width>90</width>
+    <y>577</y>
+    <width>30</width>
     <height>30</height>
-    <horizontal_alignment>0</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-  </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:phs_loop_err:RBV</pv_name>
-    <x>100</x>
-    <y>433</y>
-    <width>110</width>
-    <height>30</height>
-    <background_color>
-      <color name="Write_Background" red="128" green="255" blue="255">
-      </color>
-    </background_color>
-    <precision>0</precision>
-    <show_units>false</show_units>
-    <horizontal_alignment>1</horizontal_alignment>
-    <vertical_alignment>1</vertical_alignment>
-    <wrap_words>false</wrap_words>
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>measured</text>
-    <x>340</x>
-    <y>433</y>
-    <width>80</width>
+    <text>hpa_permit_out</text>
+    <x>50</x>
+    <y>577</y>
+    <width>250</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
-  <widget type="textupdate" version="2.0.0">
-    <name>Text Update</name>
-    <pv_name>$(P):rf_control:phs_measured:RBV</pv_name>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:rf_pwr_permit_sum:RBV</pv_name>
+    <bit>0</bit>
+    <x>310</x>
+    <y>577</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>rf_pwr_permit_sum</text>
+    <x>350</x>
+    <y>577</y>
+    <width>250</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:arc_permit_sum:RBV</pv_name>
+    <bit>0</bit>
+    <x>10</x>
+    <y>611</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>arc_permit_sum</text>
+    <x>50</x>
+    <y>611</y>
+    <width>250</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>ext permit bypass</text>
+    <x>10</x>
+    <y>649</y>
+    <width>130</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:ext_permit_bypass</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>140</x>
+    <y>649</y>
+    <width>100</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:ext_permit_bypass:RBV</pv_name>
+    <bit>0</bit>
+    <x>250</x>
+    <y>649</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC routing (dac_src: the drive each DAC adds to its waveform)</text>
+    <x>10</x>
+    <y>699</y>
+    <width>600</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC</text>
+    <x>10</x>
+    <y>734</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>drive added</text>
+    <x>80</x>
+    <y>734</y>
+    <width>330</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>active</text>
     <x>420</x>
-    <y>433</y>
+    <y>734</y>
+    <width>110</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC0</text>
+    <x>10</x>
+    <y>769</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC0:src</pv_name>
+    <x>80</x>
+    <y>769</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC0:src:RBV</pv_name>
+    <x>420</x>
+    <y>769</y>
     <width>110</width>
     <height>30</height>
     <background_color>
@@ -548,20 +713,1503 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>RF status</text>
+    <text>DAC1</text>
     <x>10</x>
-    <y>488</y>
+    <y>803</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC1:src</pv_name>
+    <x>80</x>
+    <y>803</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC1:src:RBV</pv_name>
+    <x>420</x>
+    <y>803</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC2</text>
+    <x>10</x>
+    <y>837</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC2:src</pv_name>
+    <x>80</x>
+    <y>837</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC2:src:RBV</pv_name>
+    <x>420</x>
+    <y>837</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC3</text>
+    <x>10</x>
+    <y>871</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC3:src</pv_name>
+    <x>80</x>
+    <y>871</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC3:src:RBV</pv_name>
+    <x>420</x>
+    <y>871</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC4</text>
+    <x>10</x>
+    <y>905</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC4:src</pv_name>
+    <x>80</x>
+    <y>905</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC4:src:RBV</pv_name>
+    <x>420</x>
+    <y>905</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC5</text>
+    <x>10</x>
+    <y>939</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC5:src</pv_name>
+    <x>80</x>
+    <y>939</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC5:src:RBV</pv_name>
+    <x>420</x>
+    <y>939</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC6</text>
+    <x>10</x>
+    <y>973</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC6:src</pv_name>
+    <x>80</x>
+    <y>973</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC6:src:RBV</pv_name>
+    <x>420</x>
+    <y>973</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>DAC7</text>
+    <x>10</x>
+    <y>1007</y>
+    <width>60</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="choice" version="2.0.0">
+    <name>Choice Button</name>
+    <pv_name>$(P):rf_control:DAC7:src</pv_name>
+    <x>80</x>
+    <y>1007</y>
+    <width>330</width>
+    <height>30</height>
+    <items_from_pv>true</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:DAC7:src:RBV</pv_name>
+    <x>420</x>
+    <y>1007</y>
+    <width>110</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>dac_src (2 bits per DAC: 1 drive 0, 2 drive 1)</text>
+    <x>10</x>
+    <y>1041</y>
+    <width>320</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:dac_src</pv_name>
+    <x>330</x>
+    <y>1041</y>
     <width>90</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:dac_src:RBV</pv_name>
+    <x>430</x>
+    <y>1041</y>
+    <width>90</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Loop</text>
+    <x>640</x>
+    <y>80</y>
+    <width>170</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>loop 0</text>
+    <x>815</x>
+    <y>80</y>
+    <width>200</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>loop 1</text>
+    <x>1040</x>
+    <y>80</y>
+    <width>200</width>
+    <height>30</height>
+    <font>
+      <font family="Liberation Sans" style="BOLD" size="14.0">
+      </font>
+    </font>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>amp setpoint</text>
+    <x>640</x>
+    <y>115</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_amp_setpoint</pv_name>
+    <x>815</x>
+    <y>115</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_amp_setpoint:RBV</pv_name>
+    <x>915</x>
+    <y>115</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_amp_setpoint</pv_name>
+    <x>1040</x>
+    <y>115</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_amp_setpoint:RBV</pv_name>
+    <x>1140</x>
+    <y>115</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>phs setpoint</text>
+    <x>640</x>
+    <y>151</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_phs_setpoint</pv_name>
+    <x>815</x>
+    <y>151</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_phs_setpoint:RBV</pv_name>
+    <x>915</x>
+    <y>151</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_phs_setpoint</pv_name>
+    <x>1040</x>
+    <y>151</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_phs_setpoint:RBV</pv_name>
+    <x>1140</x>
+    <y>151</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>max amp setpoint</text>
+    <x>640</x>
+    <y>187</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_max_amp_setpoint</pv_name>
+    <x>815</x>
+    <y>187</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_max_amp_setpoint:RBV</pv_name>
+    <x>915</x>
+    <y>187</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_max_amp_setpoint</pv_name>
+    <x>1040</x>
+    <y>187</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_max_amp_setpoint:RBV</pv_name>
+    <x>1140</x>
+    <y>187</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>amp loop enable</text>
+    <x>640</x>
+    <y>223</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop0_amp_enable</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>815</x>
+    <y>223</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop0_amp_enable:RBV</pv_name>
+    <bit>0</bit>
+    <x>945</x>
+    <y>223</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop1_amp_enable</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>1040</x>
+    <y>223</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop1_amp_enable:RBV</pv_name>
+    <bit>0</bit>
+    <x>1170</x>
+    <y>223</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>phs loop enable</text>
+    <x>640</x>
+    <y>259</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop0_phs_enable</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>815</x>
+    <y>259</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop0_phs_enable:RBV</pv_name>
+    <bit>0</bit>
+    <x>945</x>
+    <y>259</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop1_phs_enable</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>1040</x>
+    <y>259</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop1_phs_enable:RBV</pv_name>
+    <bit>0</bit>
+    <x>1170</x>
+    <y>259</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>amp loop reset</text>
+    <x>640</x>
+    <y>295</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop0_amp_reset</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>815</x>
+    <y>295</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop0_amp_reset:RBV</pv_name>
+    <bit>0</bit>
+    <x>945</x>
+    <y>295</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop1_amp_reset</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>1040</x>
+    <y>295</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop1_amp_reset:RBV</pv_name>
+    <bit>0</bit>
+    <x>1170</x>
+    <y>295</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>phs loop reset</text>
+    <x>640</x>
+    <y>331</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop0_phs_reset</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>815</x>
+    <y>331</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop0_phs_reset:RBV</pv_name>
+    <bit>0</bit>
+    <x>945</x>
+    <y>331</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:loop1_phs_reset</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>1040</x>
+    <y>331</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:loop1_phs_reset:RBV</pv_name>
+    <bit>0</bit>
+    <x>1170</x>
+    <y>331</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Kp amp</text>
+    <x>640</x>
+    <y>367</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_Kp_amp</pv_name>
+    <x>815</x>
+    <y>367</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_Kp_amp:RBV</pv_name>
+    <x>915</x>
+    <y>367</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_Kp_amp</pv_name>
+    <x>1040</x>
+    <y>367</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_Kp_amp:RBV</pv_name>
+    <x>1140</x>
+    <y>367</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Ki amp</text>
+    <x>640</x>
+    <y>403</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_Ki_amp</pv_name>
+    <x>815</x>
+    <y>403</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_Ki_amp:RBV</pv_name>
+    <x>915</x>
+    <y>403</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_Ki_amp</pv_name>
+    <x>1040</x>
+    <y>403</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_Ki_amp:RBV</pv_name>
+    <x>1140</x>
+    <y>403</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Kp phs</text>
+    <x>640</x>
+    <y>439</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_Kp_phs</pv_name>
+    <x>815</x>
+    <y>439</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_Kp_phs:RBV</pv_name>
+    <x>915</x>
+    <y>439</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_Kp_phs</pv_name>
+    <x>1040</x>
+    <y>439</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_Kp_phs:RBV</pv_name>
+    <x>1140</x>
+    <y>439</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>Ki phs</text>
+    <x>640</x>
+    <y>475</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_Ki_phs</pv_name>
+    <x>815</x>
+    <y>475</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_Ki_phs:RBV</pv_name>
+    <x>915</x>
+    <y>475</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_Ki_phs</pv_name>
+    <x>1040</x>
+    <y>475</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_Ki_phs:RBV</pv_name>
+    <x>1140</x>
+    <y>475</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>ADC channel</text>
+    <x>640</x>
+    <y>511</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="combo" version="2.0.0">
+    <name>Combo Box</name>
+    <pv_name>$(P):rf_control:loop0_adc_chan</pv_name>
+    <x>815</x>
+    <y>511</y>
+    <width>95</width>
+    <height>30</height>
+    <items>
+      <item>ADC0</item>
+      <item>ADC1</item>
+      <item>ADC2</item>
+      <item>ADC3</item>
+      <item>ADC4</item>
+      <item>ADC5</item>
+      <item>ADC6</item>
+      <item>ADC7</item>
+    </items>
+    <items_from_pv>false</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_adc_chan:RBV</pv_name>
+    <x>915</x>
+    <y>511</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="combo" version="2.0.0">
+    <name>Combo Box</name>
+    <pv_name>$(P):rf_control:loop1_adc_chan</pv_name>
+    <x>1040</x>
+    <y>511</y>
+    <width>95</width>
+    <height>30</height>
+    <items>
+      <item>ADC0</item>
+      <item>ADC1</item>
+      <item>ADC2</item>
+      <item>ADC3</item>
+      <item>ADC4</item>
+      <item>ADC5</item>
+      <item>ADC6</item>
+      <item>ADC7</item>
+    </items>
+    <items_from_pv>false</items_from_pv>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_adc_chan:RBV</pv_name>
+    <x>1140</x>
+    <y>511</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>pulsed (0 = CW)</text>
+    <x>640</x>
+    <y>547</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:drv0_pulse_mode</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>815</x>
+    <y>547</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drv0_pulse_mode:RBV</pv_name>
+    <bit>0</bit>
+    <x>945</x>
+    <y>547</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="bool_button" version="2.0.0">
+    <name>Boolean Button</name>
+    <pv_name>$(P):rf_control:drv1_pulse_mode</pv_name>
+    <bit>0</bit>
+    <labels_from_pv>false</labels_from_pv>
+    <x>1040</x>
+    <y>547</y>
+    <width>95</width>
+    <height>30</height>
+  </widget>
+  <widget type="led" version="2.0.0">
+    <name>LED</name>
+    <pv_name>$(P):rf_control:drv1_pulse_mode:RBV</pv_name>
+    <bit>0</bit>
+    <x>1170</x>
+    <y>547</y>
+    <width>30</width>
+    <height>30</height>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>pulse start [4 ns]</text>
+    <x>640</x>
+    <y>583</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_pulse_start</pv_name>
+    <x>815</x>
+    <y>583</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_pulse_start:RBV</pv_name>
+    <x>915</x>
+    <y>583</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_pulse_start</pv_name>
+    <x>1040</x>
+    <y>583</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_pulse_start:RBV</pv_name>
+    <x>1140</x>
+    <y>583</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>pulse length [4 ns]</text>
+    <x>640</x>
+    <y>619</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop0_pulse_high_len</pv_name>
+    <x>815</x>
+    <y>619</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_pulse_high_len:RBV</pv_name>
+    <x>915</x>
+    <y>619</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:loop1_pulse_high_len</pv_name>
+    <x>1040</x>
+    <y>619</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_pulse_high_len:RBV</pv_name>
+    <x>1140</x>
+    <y>619</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>amp error</text>
+    <x>640</x>
+    <y>655</y>
+    <width>170</width>
     <height>30</height>
     <horizontal_alignment>0</horizontal_alignment>
     <vertical_alignment>1</vertical_alignment>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:rf_status:RBV</pv_name>
-    <x>100</x>
-    <y>488</y>
-    <width>110</width>
+    <pv_name>$(P):rf_control:loop0_amp_err:RBV</pv_name>
+    <x>915</x>
+    <y>655</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_amp_err:RBV</pv_name>
+    <x>1140</x>
+    <y>655</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>phs error</text>
+    <x>640</x>
+    <y>691</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_phs_err:RBV</pv_name>
+    <x>915</x>
+    <y>691</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_phs_err:RBV</pv_name>
+    <x>1140</x>
+    <y>691</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>amp setpoint (mod)</text>
+    <x>640</x>
+    <y>727</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_amp_setpoint_mod:RBV</pv_name>
+    <x>915</x>
+    <y>727</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_amp_setpoint_mod:RBV</pv_name>
+    <x>1140</x>
+    <y>727</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>phs setpoint (mod)</text>
+    <x>640</x>
+    <y>763</y>
+    <width>170</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop0_phs_setpoint_mod:RBV</pv_name>
+    <x>915</x>
+    <y>763</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:loop1_phs_setpoint_mod:RBV</pv_name>
+    <x>1140</x>
+    <y>763</y>
+    <width>95</width>
+    <height>30</height>
+    <background_color>
+      <color name="Write_Background" red="128" green="255" blue="255">
+      </color>
+    </background_color>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+    <wrap_words>false</wrap_words>
+  </widget>
+  <widget type="label" version="2.0.0">
+    <name>Label</name>
+    <text>feed-forward length [rows]</text>
+    <x>640</x>
+    <y>809</y>
+    <width>200</width>
+    <height>30</height>
+    <horizontal_alignment>0</horizontal_alignment>
+    <vertical_alignment>1</vertical_alignment>
+  </widget>
+  <widget type="textentry" version="3.0.0">
+    <name>Text Entry</name>
+    <pv_name>$(P):rf_control:ff_length</pv_name>
+    <x>840</x>
+    <y>809</y>
+    <width>95</width>
+    <height>30</height>
+    <precision>0</precision>
+    <show_units>false</show_units>
+    <horizontal_alignment>1</horizontal_alignment>
+    <tooltip>$(pv_name)</tooltip>
+  </widget>
+  <widget type="textupdate" version="2.0.0">
+    <name>Text Update</name>
+    <pv_name>$(P):rf_control:ff_length:RBV</pv_name>
+    <x>940</x>
+    <y>809</y>
+    <width>95</width>
     <height>30</height>
     <background_color>
       <color name="Write_Background" red="128" green="255" blue="255">
