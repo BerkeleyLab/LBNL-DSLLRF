@@ -365,10 +365,14 @@ one-DAC-at-a-time crosstalk table in `test_ioc_dac.py`, with the DACs that are n
   `restart_adc_tiles()` (the boot sequence now in `AlsLlrfLBL208`), and sweep the carrier phase to measure the peak
   phase error against the 0.1° requirement. Check the boot sequence through the IOC (`adc_cal:status`).
 - 5 GSPS (`mimo_mts_5g`, ZCU208 then LBL208): confirm that at Fs = 10·f_ref the interleaving products sit 125 and
-  250 MHz from a 3·Fs/5 tone and none on it; measure SFDR untrained, trained and frozen. The banked captures (8.2 µs,
-  one-shot) and the RF-frequency PVs make this a notebook job.
-- Move the helpers duplicated between the calibration notebooks (capture with trigger wait, spectrum, interleaving
-  spur levels, front-end attenuation) into `mimo_mts/utils/adc_cal_test.py` first.
+  250 MHz from a 3·Fs/5 tone and none on it; measure SFDR untrained, trained and frozen. ZCU208 done on
+  `llrf_mts_5g` (Dec 2026, findings section "5 GSPS"): offset spur at 3125 MHz (-67 dBc), nothing on the carrier,
+  training has no measurable effect on it; the gain/skew image (3250 MHz) is outside the capture band. LBL208 next,
+  once `llrf_mts_5g` is built for it: more drive, the 3 GHz filter, and a probe whose image falls in the band.
+- Helpers (capture with trigger wait, spectrum, interleaving spur levels, coefficient snapshots) are in
+  `mimo_mts/utils/adc_cal_test.py` (`AdcCalTest`); `doc/zcu208/adc_calibration_5g.ipynb` uses them on `llrf_mts_5g`
+  (ZCU208, wave_gen CW tone, one-shot `wave_cap`, `top_spurs()` to find the spur positions). Still to move onto them:
+  the older notebooks (`adc_calibration.ipynb`, the LBL208 one) and the front-end attenuation helper.
 - On the LBL208 the 5 GSPS case goes through the front end: the DAC6 → ADC7 loopback at 3 GHz (3 GHz filters,
   `ffe:ADC7:att0/att1` at 20/2 dB, as in the item 8 check). Other channels need the loopback cable moved
   (`test_ffe_map.py` checks the front-end map of the new pair).

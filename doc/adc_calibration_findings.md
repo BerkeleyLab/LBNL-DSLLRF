@@ -182,6 +182,47 @@ maximum, so check the speed-grade limit and tile power. A first check needs no r
 overlay, apply a tone at 3·Fs/5 and confirm the spurs 125 and 250 MHz away. The 5 GSPS work is item 2 of
 [development_plan.md](development_plan.md).
 
+## 5 GSPS (ZCU208, `llrf_mts_5g`)
+
+First check of the Fs = 10·f_ref case (section "Alternative" above), December 2026, with
+`doc/zcu208/adc_calibration_5g.ipynb` (`mimo_mts/utils/adc_cal_test.py`). Overlay `LLRF_5G_ZCU208`: Fs = 5000 MSPS,
+ADC NCO 3000 MHz in the 2nd Nyquist zone, RFDC decimation 10 (captures at 500 MSPS, ±250 MHz). CW tone from the
+`wave_gen` of DAC0 through the unfiltered DAC0 → ADC0 loopback, carrier -27.8 dBFS (`wave_gen` amplitude 1.0). Each
+level is the mean of 5 spectra of 16 captures; ± is the standard deviation.
+
+| Interleaving product | Predicted (3000 MHz tone) | Measured |
+|---|---|---|
+| Offset spur, 5·Fs/8 (3·Fs/8 folded) | 3125 MHz, 125 MHz from the carrier | 3125 MHz for both the 2973 and 3000 MHz tones, -67 dBc (about -95 dBFS) |
+| Gain/skew image, 10·Fs/8 − f_in | 3250 MHz, 250 MHz from the carrier | not measured: at the edge of the capture band (3277 MHz for the 2973 MHz probe, outside it) |
+| On the carrier | none | none |
+
+| State | 3125 MHz spur |
+|---|---|
+| untrained (startup values, frozen) | -67.1 ± 1.9 dBc |
+| trained 60 s on the 2973 MHz probe, frozen | -66.5 ± 1.3 dBc |
+| 3000 MHz tone, probe-trained / carrier-trained | -66.6 ± 0.6 / -69.6 ± 1.4 dBc |
+| three reloads: startup frozen / restored | -63.8, -61.5, -62.9 / -66.8, -61.5, -63.0 dBc |
+
+- **Nothing falls on the carrier.** The nearest interleaving product is the offset spur 125 MHz (f_ref/4) away; the
+  gain/skew image is predicted 250 MHz away. The I/Q averaging and the loop bandwidth reject both, so the carrier
+  amplitude and phase do not depend on the calibration state, untrained startup values included. The 0.1° question of
+  the 4 GSPS boot sequence does not arise; calibration sets only the SFDR.
+- **Training has no measurable effect on the visible spur**, as expected: the 3125 MHz line is an offset (OCB)
+  product, and GCB/TSCB act on the gain/skew image, which this capture band cannot see.
+- **Restore:** GCB is restored exactly (71 words from the carrier-trained reference, the same as the probe-trained to
+  carrier-trained change); TSCB read-back says nothing, as before.
+- **Loopback level after a reload:** -28.0 to -29.6 dBFS (1.6 dB). Likely the same mechanism as Summary item 4: the
+  DAC's Nyquist image at 5000 − 3000 = 2000 MHz aliases exactly onto 3000 MHz at the ADC, with no filter in the
+  loopback.
+- **Unexplained lines:** 2875 MHz (125 MHz below the 3000 MHz tone, -74 dBc) and 2836 / 3108 MHz around the 2973 MHz
+  probe (-74 dBc). They move with the tone but are not on the Fs/8 grid; possibly DAC-side. Off the carrier either way.
+- Still applies at 5 GSPS: tracking stays frozen during pulses (it corrupts the coefficients whatever Fs is), and HD4
+  lands on the carrier (static, amplitude-dependent).
+
+Next: the same notebook on the LBL208 once `llrf_mts_5g` is built for it, with more drive and the 3 GHz band-pass
+filter in the front-end loopback (no DAC-image alias, no level jumps) and a probe frequency whose gain/skew image
+falls inside the capture band, to measure the image and SFDR trained and untrained.
+
 ## Training (pilot) tone at boot
 
 A tone injected through a directional coupler in front of each ADC (as for BPM pilot tones), driven by a spare DAC
@@ -238,7 +279,8 @@ channel, allows retraining at every boot (about 60 s, then freeze), which gave -
      `_DIST` configuration (dividers /1, available on CLK104A) avoids it.
 4. Boot policy: done (freeze → muted `restart_adc_tiles()` → restore). To verify on the LBL208: repeat step 15 with
    the DAC disabled during the restart, and sweep the carrier phase to measure the peak error against 0.1°.
-5. Longer term: pilot-tone injection for training at boot, or Fs = 10·f_ref (sections above).
+5. Longer term: pilot-tone injection for training at boot, or Fs = 10·f_ref (sections above). The ZCU208 check at
+   5 GSPS confirms the offset spur 125 MHz from a 3·Fs/5 carrier and nothing on it (section "5 GSPS").
 
 ## LBL208
 
