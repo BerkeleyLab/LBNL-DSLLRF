@@ -3,7 +3,7 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import ClockCycles, RisingEdge, with_timeout
 from cocotbext.axi import AxiStreamBus, AxiStreamSink, AxiStreamSource
 
 SAMP_DW = 16
@@ -89,3 +89,31 @@ async def test_unselected_does_not_stall(dut):
     while len(out) < len(wave):
         out += (await tb.sink.recv()).tdata
     assert out == [w & MASK for w in wave]
+
+
+@cocotb.test()
+async def test_drive_without_wave(dut):
+    """The selected drive reaches the output with no waveform beat (wave_gen idle between playbacks): true CW."""
+    tb = SelTB(dut)
+    await tb.reset()
+    random.seed(2)
+    for src, name in ((1, "drv0"), (2, "drv1")):
+        dut.src.value = src
+        drv = tb.samples(16)
+        await tb.src[name].write(drv)
+        out = []
+        while len(out) < len(drv):
+            out += (await with_timeout(tb.sink.recv(), 400, "ns")).tdata  # fails, not hangs, if the drive is held
+        assert out == [d & MASK for d in drv], f"src {src}"
+
+
+@cocotb.test()
+async def test_unselected_drive_alone_is_silent(dut):
+    """With no drive selected and no waveform beat, nothing comes out (the DAC's axis_idle_zero outputs zeros)."""
+    tb = SelTB(dut)
+    await tb.reset()
+    dut.src.value = 0
+    await tb.src["drv0"].write(tb.samples(16))
+    await tb.src["drv1"].write(tb.samples(16))
+    await ClockCycles(dut.axis_aclk, 40)
+    assert tb.sink.empty(), "output without a waveform or a selected drive"

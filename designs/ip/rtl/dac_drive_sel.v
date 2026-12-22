@@ -4,7 +4,10 @@
 // or no drive. Instantiate it once per DAC; the select comes from a register (dac_src).
 //   src = 0: wave only    1: wave + drive 0    2: wave + drive 1    3: wave only (reserved)
 // All streams carry SAMP_NUM signed SAMP_DW-bit samples per beat (I and Q interleaved at one I/Q sample per clock),
-// and the sum saturates. The output is registered; a drive that is not selected does not stall the stream.
+// and the sum saturates. The output is valid while the waveform or the selected drive is, a stream that is not valid
+// counting as zero: the drive reaches the DAC between waveform playbacks too (the wave_gen in single mode is valid
+// only while it plays), so a CW drive is continuous; with no drive selected the output follows the waveform's gaps.
+// The output is registered; a drive that is not selected does not stall the stream.
 module dac_drive_sel #(
     parameter integer SAMP_DW = 16,
     parameter integer SAMP_NUM = 2
@@ -36,8 +39,9 @@ module dac_drive_sel #(
 
     wire use0 = src == 2'd1;
     wire use1 = src == 2'd2;
-    wire [SAMP_DW*SAMP_NUM-1:0] drv = use0 ? s_drv0_axis_tdata : use1 ? s_drv1_axis_tdata : {SAMP_DW*SAMP_NUM{1'b0}};
-    wire drv_ok = use0 ? s_drv0_axis_tvalid : use1 ? s_drv1_axis_tvalid : 1'b1;
+    wire drv_valid = use0 ? s_drv0_axis_tvalid : use1 ? s_drv1_axis_tvalid : 1'b0;
+    wire [SAMP_DW*SAMP_NUM-1:0] drv = !drv_valid ? {SAMP_DW*SAMP_NUM{1'b0}} : use0 ? s_drv0_axis_tdata : s_drv1_axis_tdata;
+    wire [SAMP_DW*SAMP_NUM-1:0] wave = s_wave_axis_tvalid ? s_wave_axis_tdata : {SAMP_DW*SAMP_NUM{1'b0}};
 
     localparam signed [SAMP_DW:0] MAX = (1 << (SAMP_DW-1)) - 1;
     localparam signed [SAMP_DW:0] MIN = -(1 << (SAMP_DW-1));
@@ -49,9 +53,9 @@ module dac_drive_sel #(
             m_axis_tvalid <= 1'b0;
             m_axis_tdata <= {SAMP_DW*SAMP_NUM{1'b0}};
         end else begin
-            m_axis_tvalid <= s_wave_axis_tvalid && drv_ok;
+            m_axis_tvalid <= s_wave_axis_tvalid || drv_valid;
             for (i = 0; i < SAMP_NUM; i = i + 1) begin
-                sum = $signed(s_wave_axis_tdata[i*SAMP_DW +: SAMP_DW]) + $signed(drv[i*SAMP_DW +: SAMP_DW]);
+                sum = $signed(wave[i*SAMP_DW +: SAMP_DW]) + $signed(drv[i*SAMP_DW +: SAMP_DW]);
                 m_axis_tdata[i*SAMP_DW +: SAMP_DW] <= sum > MAX ? MAX[SAMP_DW-1:0] : sum < MIN ? MIN[SAMP_DW-1:0] : sum[SAMP_DW-1:0];
             end
         end
