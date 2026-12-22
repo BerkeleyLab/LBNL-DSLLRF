@@ -190,6 +190,13 @@ and per-ADC `wave_cap` of `mimo_mts_5g`, and the EVR, UI board and front end (LB
 **Steps.**
 - Done on `llrf-mts-5g`: `dac_drive_sel` (a DAC's waveform plus drive 0 or 1, saturating) and the wrapper's
   `dac_src` register and drive 1 stream, with cocotb tests, the register JSON, driver helpers.
+- `dac_drive_sel`: the drive must not depend on the `wave_gen`'s state. The output was valid only on waveform beats,
+  so in single mode a CW drive reached the DAC only during each 32.8 µs playback (workaround: the DAC's `wave_gen` in
+  CW mode with amplitude 0). Now valid while the waveform or the selected drive is, an invalid stream counting as
+  zero (cocotb test added). Rebuilt in CI (`llrf_mts_5g` for the ZCU208, with `uspas-llrf-core==0.1.0` from PyPI) and
+  checked on the ZCU208 on 22 Dec 2026: `test_llrf5g.py` 38/38 (common-edge check with a drive selected),
+  `test_ioc_llrf5g.py` 10/10, a true CW drive with the `wave_gen` in single mode, and the amplitude and phase loops
+  closed at 600 ADC counts and 80° without the workaround.
 - `wave_gen`/`wave_cap` at the stage-1 row widths (64-bit rows, depths above): the existing testbenches assume 256-
   and 320-bit rows; adapt and check them in simulation.
 - Generate the core with `--n-in 8` (`--samp-in 2 --samp-out 4`); check its resources with 8 inputs. Core: the
@@ -581,10 +588,10 @@ captures clean; MTS minimums ADC 100, DAC 400 samples. Closed loop moves to item
 
 ## Related open work
 
-- The 4 GSPS ZCU208 `mimo_mts` overlay is no longer built by CI (production overlays: ZCU208 and LBL208 `mimo_mts_5g`
-  and `als_llrf_mts`, ZCU216 `mimo_mts`). It becomes
-  obsolete once the LLRF application runs at 5 GSPS (item 16, or item 3, `llrf_mts_5g`); its design directory
-  stays.
+- The 4 GSPS overlays (ZCU208 `mimo_mts`, and `als_llrf_mts` on both boards) are no longer built by CI (CI builds:
+  ZCU208 and LBL208 `mimo_mts_5g`, ZCU208 `llrf_mts_5g`, ZCU216 `mimo_mts`). They become obsolete once the LLRF
+  application runs at 5 GSPS (item 3, `llrf_mts_5g`); until the LBL208 `llrf_mts_5g` build, the LBL208
+  `als_llrf_mts` is built locally. The design directories stay until item 3 retires them.
 - ADC calibration, longer term: pilot-tone injection (one spare DAC, splitter, a coupler per phase-critical ADC)
   for training at boot (item 9 covers the reruns).
 
