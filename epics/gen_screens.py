@@ -374,10 +374,8 @@ def llrf_loop_axil():
 
 
 # wave_trig_sel of the core (uspas_llrf_core WaveTrigSel), in value order
-CORE_TRIG_SEL = ["Int", "Ext", "Soft", "EVR", "Always", "Mixed"]
-
 # Per-loop rows of llrf_loop(): (label, register with {n} for the loop, kind), kind: "w" entry and readback,
-# "b" boolean button and LED, "adc" ADC drop-down and readback, "r" readback only (status words, from one snapshot).
+# "b" boolean button and LED, "enum" drop-down of an enum PV (items from the PV) and readback, "r" readback only.
 CORE_LOOP_ROWS = [
     # counts and degrees (core_iocs.LlrfCoreIoc): the closed-loop target in ADC I/Q counts as DSP:ADC{k}:AWF shows
     # them, the open-loop drive and its limit in DAC I/Q counts; amp target and amp drive write the same register
@@ -393,10 +391,10 @@ CORE_LOOP_ROWS = [
     ("Ki amp", "loop{n}_Ki_amp", "w"),
     ("Kp phs", "loop{n}_Kp_phs", "w"),
     ("Ki phs", "loop{n}_Ki_phs", "w"),
-    ("ADC channel", "loop{n}_adc_chan", "adc"),
+    ("ADC channel", "loop{n}:adc_chan", "enum"),
     ("pulsed (0 = CW)", "drv{n}_pulse_mode", "b"),
-    ("pulse start [4 ns]", "loop{n}_pulse_start", "w"),
-    ("pulse length [4 ns]", "loop{n}_pulse_high_len", "w"),
+    ("pulse start [ns]", "loop{n}:pulse_start", "w"),
+    ("pulse length [ns]", "loop{n}:pulse_len", "w"),
     ("amp error [ADC cnt]", "loop{n}:amp_err", "r"),
     ("phase error [deg]", "loop{n}:phs_err", "r"),
     ("amp setpoint (raw)", "loop{n}_amp_setpoint", "w"),
@@ -419,14 +417,14 @@ CORE_STATUS = [
 ]
 
 
-def llrf_loop(n_dacs, n_adcs):
+def llrf_loop(n_dacs):
     """The uspas_llrf core (axil_llrf_core; core_iocs.py IOCs, e.g. llrf_mts_5g): drives, DAC routing, loops."""
     rc = "$(P):rf_control:"
     scr = Screen("LLRF core", 1260)
     scr.title("$(P) LLRF core: drives, DAC routing, trigger and loops")
     scr.label(
-        "Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees; others raw. Blue: read back. "
-        "soft_drive0_enable also enables the DAC waveform generators.",
+        "Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees, ns; others raw. "
+        "Blue: read back. soft_drive0_enable also enables the DAC waveform generators.",
         10, 45, 1240, 25,
     )  # fmt: skip
 
@@ -451,8 +449,8 @@ def llrf_loop(n_dacs, n_adcs):
     scr.label("Trigger", 10, y, 300, bold=True)
     y += 35
     scr.label("source", 10, y, 130)
-    scr.combo(f"{rc}wave_trig_sel", 140, y, 120, CORE_TRIG_SEL)
-    scr.update(f"{rc}wave_trig_sel:RBV", 270, y, 60)
+    scr.combo(f"{rc}trig_src", 140, y, 120)
+    scr.update(f"{rc}trig_src:RBV", 270, y, 70)
     scr.label("count", 350, y, 60)
     scr.update(f"{rc}trig_count:RBV", 410, y, 110)
     y += 38
@@ -515,8 +513,8 @@ def llrf_loop(n_dacs, n_adcs):
             elif kind == "b":
                 scr.bool_button(pv, xx, yy, w=95)
                 scr.led(f"{pv}:RBV", xx + 130, yy)
-            elif kind == "adc":
-                scr.combo(pv, xx, yy, 95, [f"ADC{k}" for k in range(n_adcs)])
+            elif kind == "enum":
+                scr.combo(pv, xx, yy, 95)
                 scr.update(f"{pv}:RBV", xx + 100, yy, 95)
             else:
                 scr.update(f"{pv}:RBV", xx + 100, yy, 95)
@@ -651,7 +649,7 @@ def main():
     screens = (
         ("dac_control", dac_control(args.channels)),
         ("rfdc_nco", rfdc_nco(args.channels)),
-        ("llrf_loop", llrf_loop(args.channels, args.channels)),
+        ("llrf_loop", llrf_loop(args.channels)),
         ("llrf_loop_axil", llrf_loop_axil()),
         ("rf_control", rf_control()),
         ("ffe", ffe()),

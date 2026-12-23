@@ -20,7 +20,7 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees; others raw. Blue: read back. soft_drive0_enable also enables the DAC waveform generators.</text>
+    <text>Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees, ns; others raw. Blue: read back. soft_drive0_enable also enables the DAC waveform generators.</text>
     <x>10</x>
     <y>45</y>
     <width>1240</width>
@@ -232,27 +232,19 @@
   </widget>
   <widget type="combo" version="2.0.0">
     <name>Combo Box</name>
-    <pv_name>$(P):rf_control:wave_trig_sel</pv_name>
+    <pv_name>$(P):rf_control:trig_src</pv_name>
     <x>140</x>
     <y>276</y>
     <width>120</width>
     <height>30</height>
-    <items>
-      <item>Int</item>
-      <item>Ext</item>
-      <item>Soft</item>
-      <item>EVR</item>
-      <item>Always</item>
-      <item>Mixed</item>
-    </items>
-    <items_from_pv>false</items_from_pv>
+    <items_from_pv>true</items_from_pv>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:wave_trig_sel:RBV</pv_name>
+    <pv_name>$(P):rf_control:trig_src:RBV</pv_name>
     <x>270</x>
     <y>276</y>
-    <width>60</width>
+    <width>70</width>
     <height>30</height>
     <background_color>
       <color name="Write_Background" red="128" green="255" blue="255">
@@ -1820,26 +1812,16 @@
   </widget>
   <widget type="combo" version="2.0.0">
     <name>Combo Box</name>
-    <pv_name>$(P):rf_control:loop0_adc_chan</pv_name>
+    <pv_name>$(P):rf_control:loop0:adc_chan</pv_name>
     <x>815</x>
     <y>547</y>
     <width>95</width>
     <height>30</height>
-    <items>
-      <item>ADC0</item>
-      <item>ADC1</item>
-      <item>ADC2</item>
-      <item>ADC3</item>
-      <item>ADC4</item>
-      <item>ADC5</item>
-      <item>ADC6</item>
-      <item>ADC7</item>
-    </items>
-    <items_from_pv>false</items_from_pv>
+    <items_from_pv>true</items_from_pv>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop0_adc_chan:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop0:adc_chan:RBV</pv_name>
     <x>915</x>
     <y>547</y>
     <width>95</width>
@@ -1856,26 +1838,16 @@
   </widget>
   <widget type="combo" version="2.0.0">
     <name>Combo Box</name>
-    <pv_name>$(P):rf_control:loop1_adc_chan</pv_name>
+    <pv_name>$(P):rf_control:loop1:adc_chan</pv_name>
     <x>1040</x>
     <y>547</y>
     <width>95</width>
     <height>30</height>
-    <items>
-      <item>ADC0</item>
-      <item>ADC1</item>
-      <item>ADC2</item>
-      <item>ADC3</item>
-      <item>ADC4</item>
-      <item>ADC5</item>
-      <item>ADC6</item>
-      <item>ADC7</item>
-    </items>
-    <items_from_pv>false</items_from_pv>
+    <items_from_pv>true</items_from_pv>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop1_adc_chan:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop1:adc_chan:RBV</pv_name>
     <x>1140</x>
     <y>547</y>
     <width>95</width>
@@ -1940,7 +1912,7 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>pulse start [4 ns]</text>
+    <text>pulse start [ns]</text>
     <x>640</x>
     <y>619</y>
     <width>170</width>
@@ -1950,7 +1922,7 @@
   </widget>
   <widget type="textentry" version="3.0.0">
     <name>Text Entry</name>
-    <pv_name>$(P):rf_control:loop0_pulse_start</pv_name>
+    <pv_name>$(P):rf_control:loop0:pulse_start</pv_name>
     <x>815</x>
     <y>619</y>
     <width>95</width>
@@ -1962,7 +1934,7 @@
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop0_pulse_start:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop0:pulse_start:RBV</pv_name>
     <x>915</x>
     <y>619</y>
     <width>95</width>
@@ -1979,7 +1951,7 @@
   </widget>
   <widget type="textentry" version="3.0.0">
     <name>Text Entry</name>
-    <pv_name>$(P):rf_control:loop1_pulse_start</pv_name>
+    <pv_name>$(P):rf_control:loop1:pulse_start</pv_name>
     <x>1040</x>
     <y>619</y>
     <width>95</width>
@@ -1991,7 +1963,7 @@
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop1_pulse_start:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop1:pulse_start:RBV</pv_name>
     <x>1140</x>
     <y>619</y>
     <width>95</width>
@@ -2008,7 +1980,7 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>pulse length [4 ns]</text>
+    <text>pulse length [ns]</text>
     <x>640</x>
     <y>655</y>
     <width>170</width>
@@ -2018,7 +1990,7 @@
   </widget>
   <widget type="textentry" version="3.0.0">
     <name>Text Entry</name>
-    <pv_name>$(P):rf_control:loop0_pulse_high_len</pv_name>
+    <pv_name>$(P):rf_control:loop0:pulse_len</pv_name>
     <x>815</x>
     <y>655</y>
     <width>95</width>
@@ -2030,7 +2002,7 @@
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop0_pulse_high_len:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop0:pulse_len:RBV</pv_name>
     <x>915</x>
     <y>655</y>
     <width>95</width>
@@ -2047,7 +2019,7 @@
   </widget>
   <widget type="textentry" version="3.0.0">
     <name>Text Entry</name>
-    <pv_name>$(P):rf_control:loop1_pulse_high_len</pv_name>
+    <pv_name>$(P):rf_control:loop1:pulse_len</pv_name>
     <x>1040</x>
     <y>655</y>
     <width>95</width>
@@ -2059,7 +2031,7 @@
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>Text Update</name>
-    <pv_name>$(P):rf_control:loop1_pulse_high_len:RBV</pv_name>
+    <pv_name>$(P):rf_control:loop1:pulse_len:RBV</pv_name>
     <x>1140</x>
     <y>655</y>
     <width>95</width>

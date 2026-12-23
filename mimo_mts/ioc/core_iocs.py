@@ -28,6 +28,16 @@ logger = logging.getLogger(__name__)
 # wave_trig_sel values (uspas_llrf_core.model.llrf_core.WaveTrigSel)
 TRIG_INT, TRIG_EXT, TRIG_SOFT, TRIG_EVR, TRIG_ALWAYS, TRIG_MIXED = range(6)
 
+# Labels of the enum PVs (mbbo/mbbi) for registers that hold a choice; Phoebus drop-downs take their items from these
+TRIG_SOURCES = ["Int", "Ext", "Soft", "EVR", "Always", "Mixed"]
+MBB_FIELDS = ["ZR", "ON", "TW", "TH", "FR", "FV", "SX", "SV", "EI", "NI", "TE", "EL", "TV", "TT", "FT", "FF"]
+
+
+def _mbb_states(labels):
+    """mbbOut/mbbIn keyword arguments for labels 0, 1, ... (at most 16)."""
+    return {f"{field}ST": label for field, label in zip(MBB_FIELDS, labels, strict=False)}
+
+
 # loopN_phs_setpoint and loopN_phs_err: 2**18 per turn (the core's 18-bit phase), in open and closed loop
 PHS_PER_DEG = (1 << 18) / 360
 PHS_BITS = 18
@@ -81,6 +91,11 @@ class LlrfCoreIoc(MimoMtsIoc):
         rf_control:loopN:max_amp:dac  drive amplitude limit in DAC I/Q counts, open and closed loop
         rf_control:loopN:amp_err:RBV  amplitude error in ADC I/Q counts (closed loop; 0 while open)
         rf_control:loopN:phs_err:RBV  phase error in degrees (closed loop; 0 while open)
+        rf_control:loopN:pulse_start  drive pulse start after the trigger in ns (loopN_pulse_start, DSP clock cycles)
+        rf_control:loopN:pulse_len    drive pulse length in ns (loopN_pulse_high_len, DSP clock cycles)
+    Choices as enum PVs, for drop-down lists (+ :RBV each):
+        rf_control:loopN:adc_chan     the ADC the loop measures (ADC0 ... ADC7), loopN_adc_chan
+        rf_control:trig_src           the trigger source (Int, Ext, Soft, EVR, Always, Mixed), wave_trig_sel
     amp:adc and amp:dac write the same register (loopN_amp_setpoint), whose meaning follows loopN_amp_enable: a target
     for the measured amplitude in closed loop, a drive in open loop. Use the one of the loop's state. The gains are
     those of the receive and transmit chains in the fabric (LlrfCore.rx_gain, tx_gain: the core's 16- to 18-bit
@@ -98,6 +113,7 @@ class LlrfCoreIoc(MimoMtsIoc):
         """
         core = self.ol.rf_control
         rx, tx = core.rx_gain, core.tx_gain
+        ns = 1e9 / float(self.ol.ol_info.get("dsp_clk_hz", 250e6))  # one DSP clock cycle
         return {
             "amp:adc": (
                 f"loop{n}_amp_setpoint",
@@ -129,7 +145,31 @@ class LlrfCoreIoc(MimoMtsIoc):
             ),
             "amp_err": (f"loop{n}_amp_err", lambda r: r / rx, None, f"Loop {n} amp error, ADC I/Q", "cnt"),
             "phs_err": (f"loop{n}_phs_err", lambda r: r / PHS_PER_DEG, None, f"Loop {n} phase error", "deg"),
+            "pulse_start": (
+                f"loop{n}_pulse_start",
+                lambda r: r * ns,
+                lambda v: round(v / ns),
+                f"Loop {n} drive pulse start after trigger",
+                "ns",
+            ),
+            "pulse_len": (
+                f"loop{n}_pulse_high_len",
+                lambda r: r * ns,
+                lambda v: round(v / ns),
+                f"Loop {n} drive pulse length",
+                "ns",
+            ),
         }
+
+    def enum_pvs(self):
+        """{PV suffix: (register, labels, DESC)}: registers holding a choice, as enum PVs."""
+        n_adcs = self.ol.board.n_adcs
+        pvs = {
+            f"loop{n}:adc_chan": (f"loop{n}_adc_chan", [f"ADC{k}" for k in range(n_adcs)], f"Loop {n} measured ADC")
+            for n in (0, 1)
+        }
+        pvs["trig_src"] = ("wave_trig_sel", TRIG_SOURCES, "Trigger source")
+        return pvs
 
     def add_rf_control_pvs(self, prefix="rf_control:"):
         super().add_rf_control_pvs(prefix)
@@ -138,8 +178,9 @@ class LlrfCoreIoc(MimoMtsIoc):
             for key, (reg, to_eng, to_raw, text, egu) in self.loop_units(n).items():
                 name = f"{prefix}loop{n}:{key}"
                 value = to_eng(getattr(r, reg))
+                prec = 0 if egu == "ns" else 2
                 self.pvs_in[f"{name}:RBV"] = builder.aIn(
-                    f"{name}:RBV", initial_value=value, DESC=desc(text), EGU=egu, PREC=2
+                    f"{name}:RBV", initial_value=value, DESC=desc(text), EGU=egu, PREC=prec
                 )
                 if to_raw is None:
                     continue
@@ -150,13 +191,35 @@ class LlrfCoreIoc(MimoMtsIoc):
                     always_update=True,
                     DESC=desc(text),
                     EGU=egu,
-                    PREC=2,
+                    PREC=prec,
                 )
+        for key, (reg, labels, text) in self.enum_pvs().items():
+            name = prefix + key
+            value = int(getattr(r, reg))
+            states = _mbb_states(labels)
+            self.pvs_out[name] = builder.mbbOut(
+                name,
+                initial_value=value,
+                on_update=lambda v, reg=reg, name=name: self._set_enum(name, reg, v),
+                DESC=desc(text),
+                **states,
+            )
+            self.pvs_in[f"{name}:RBV"] = builder.mbbIn(
+                f"{name}:RBV", initial_value=value, DESC=desc(f"{text} (readback)"), **states
+            )
+
+    def _set_enum(self, name, reg, value):
+        setattr(self.llrf_register_map, reg, int(value))
+        self.pvs_out[f"rf_control:{reg}"].set(int(value), process=False)
+        logger.info("%s = %d -> %s", name, int(value), reg)
 
     def _set_loop_unit(self, name, reg, to_raw, value):
         """Write register reg from a value in counts or degrees, clamped to the register's range."""
         info = self.ol.rf_control.regs[reg]
-        lo, hi = -(1 << info["width"] - 1), (1 << info["width"] - 1) - 1
+        if info["signed"]:
+            lo, hi = -(1 << info["width"] - 1), (1 << info["width"] - 1) - 1
+        else:
+            lo, hi = 0, (1 << info["width"]) - 1
         raw = to_raw(value)
         if not lo <= raw <= hi:
             logger.warning("%s = %s: %s %d out of range, clamped", name, value, reg, raw)
@@ -176,6 +239,12 @@ class LlrfCoreIoc(MimoMtsIoc):
                 # follow a write of the raw register (or of the other amplitude unit) in the setpoint PV
                 if to_raw is not None and to_raw(self.pvs_out[name].get()) != raw:
                     self.pvs_out[name].set(to_eng(raw), process=False)
+        for key, (reg, _, _) in self.enum_pvs().items():
+            raw = int(self.pvs_in[f"rf_control:{reg}:RBV"].get())
+            name = f"rf_control:{key}"
+            self.pvs_in[f"{name}:RBV"].set(raw)
+            if int(self.pvs_out[name].get()) != raw:  # follow a write of the raw register
+                self.pvs_out[name].set(raw, process=False)
 
     def init_rf_control(self):
         core = self.ol.rf_control
