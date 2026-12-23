@@ -222,10 +222,11 @@ class MimoMtsIoc:
         self.pvs_in = {}
         self.pvs_out = {}
 
-        name = "ADC:TWF"  # in ns
+        name = "ADC:TWF"  # in ns; the captures are the RFDC's I/Q output, after its decimation
+        cap_fs_ghz = self.adc_fs_ghz / self.ol.ol_info["rfdc"]["adc_decimation_factor"]
         self.pvs_in[name] = builder.WaveformIn(
             name,
-            np.arange(0, self.n_samples / self.adc_fs_ghz, 1 / self.adc_fs_ghz),
+            np.arange(self.n_samples) / cap_fs_ghz,
             DESC=desc("Time axis of the ADC waveforms"),
             EGU="ns",
         )

@@ -25,7 +25,7 @@ first steps and open questions. Update this file as items progress; repository c
 
 Next in line: the ADC calibration reruns (9) on both boards, now including 5 GSPS, after finding the cause of the LBL208
 `test_ioc_dac.py` failures (item 8, open); the front-end map of the other channels (15, step 3) follows the loopback
-cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208; next the LBL208 build and the closed loop, then the
+cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208 and closes the loops (CW and pulsed); next the LBL208 build, then the
 `ALS_LLRF_*` configs move to it and `als_llrf_core_mts` retires, then decimation 20. The 5 GSPS spur measurements of
 item 9 decide how the ALS LLRF application moves to 5 GSPS (16, the route the calibration findings recommend). Items 4
 and 5 both change the Vivado flow; doing the tool upgrade first avoids building the DFX flow twice. Items 2, 3, 5 and
@@ -152,9 +152,15 @@ the CPU.
 
 ## 3. `llrf_mts_5g`: the LLRF core with per-DAC `wave_gen` and per-ADC `wave_cap`
 
-**State (2026-12-20).** Stage 1 for the ZCU208 is merged (MR !62): `llrf_mts_5g` built with timing met, and checked on
+**State (2026-12-22).** Stage 1 for the ZCU208 is merged (MR !62): `llrf_mts_5g` built with timing met, and checked on
 the hardware by `test_ioc_llrf5g.py` (through the IOC) and `test_llrf5g.py` (38/38 on the fully looped back board:
-drive routing, 30 µs waveforms, common arm and trigger). The LBL208 build, the closed loop and decimation 20 remain.
+drive routing, 30 µs waveforms, common arm and trigger). True CW drive (MR !65, CI build). Closed loop on the ZCU208
+loopback, core 0.1.0 RTL: CW (MR !66: 600 ADC counts and 80°, both loops) and pulsed (#19: 28 µs pulses, both loops
+settle within each pulse, integrator cleared per pulse as in the core's `test_pulse_closed_loop`), at 3000 MHz and
+at the 500 MHz buncher frequency; loop ADC chosen by register (`loopN:adc_chan`, MR !68). A ~450 kHz amplitude ripple
+at 3 GHz only, also in open loop and with the `wave_gen` tone, is most likely the DAC image aliasing through the
+unfiltered loopback (#19). The LBL208 build, the feed-forward tables, step responses and margins, and decimation 20
+remain.
 
 **Before.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
 and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
@@ -232,7 +238,7 @@ The closed-loop tests that the pilot (item 16) left out move here: the PI clear 
 and the closed loop itself (the pilot's core input is ADC0, which has no RF on the LBL208 loopback).
 
 **Done when** `llrf_mts_5g` closes the amplitude and phase loops in pulsed and CW mode on both boards, with the loop
-channels chosen by register.
+channels chosen by register (ZCU208 done 2026-12-22).
 
 ## 4. Upgrade to PYNQ 4.0
 
