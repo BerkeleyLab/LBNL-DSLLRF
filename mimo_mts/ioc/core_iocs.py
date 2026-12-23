@@ -21,7 +21,7 @@ from softioc import builder
 
 from mimo_mts.drivers.llrf_core import LlrfCore
 from mimo_mts.ioc.app_iocs import AlsLlrfLBL208, AlsLlrfZCU208
-from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc
+from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc, follow
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +210,7 @@ class LlrfCoreIoc(MimoMtsIoc):
 
     def _set_enum(self, name, reg, value):
         setattr(self.llrf_register_map, reg, int(value))
-        self.pvs_out[f"rf_control:{reg}"].set(int(value), process=False)
+        follow(self.pvs_out[f"rf_control:{reg}"], int(value))
         logger.info("%s = %d -> %s", name, int(value), reg)
 
     def _set_loop_unit(self, name, reg, to_raw, value):
@@ -225,7 +225,7 @@ class LlrfCoreIoc(MimoMtsIoc):
             logger.warning("%s = %s: %s %d out of range, clamped", name, value, reg, raw)
             raw = min(max(raw, lo), hi)
         setattr(self.llrf_register_map, reg, raw)
-        self.pvs_out[f"rf_control:{reg}"].set(raw, process=False)
+        follow(self.pvs_out[f"rf_control:{reg}"], raw)
         logger.info("%s = %s -> %s %d", name, value, reg, raw)
 
     def update_extra_rbvs(self):
@@ -238,13 +238,13 @@ class LlrfCoreIoc(MimoMtsIoc):
                 self.pvs_in[f"{name}:RBV"].set(to_eng(raw))
                 # follow a write of the raw register (or of the other amplitude unit) in the setpoint PV
                 if to_raw is not None and to_raw(self.pvs_out[name].get()) != raw:
-                    self.pvs_out[name].set(to_eng(raw), process=False)
+                    follow(self.pvs_out[name], to_eng(raw))
         for key, (reg, _, _) in self.enum_pvs().items():
             raw = int(self.pvs_in[f"rf_control:{reg}:RBV"].get())
             name = f"rf_control:{key}"
             self.pvs_in[f"{name}:RBV"].set(raw)
             if int(self.pvs_out[name].get()) != raw:  # follow a write of the raw register
-                self.pvs_out[name].set(raw, process=False)
+                follow(self.pvs_out[name], raw)
 
     def init_rf_control(self):
         core = self.ol.rf_control
@@ -272,7 +272,7 @@ class LlrfCoreIoc(MimoMtsIoc):
         period = int(round(self.dsp_clk_hz / rate_hz)) if rate_hz > 0 else 0
         period = min(period, 2**32 - 1)
         self.llrf_register_map.int_trigger_period = period
-        self.pvs_out["rf_control:int_trigger_period"].set(period, process=False)
+        follow(self.pvs_out["rf_control:int_trigger_period"], period)
         self.pvs_in["trigger:rate_hz:RBV"].set(self._trig_rate_hz())
         logger.info("Internal trigger rate %s Hz -> int_trigger_period %d cycles", rate_hz, period)
 
@@ -342,7 +342,7 @@ class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
     def _set_dac_source(self, ch, source):
         core = self.ol.rf_control
         core.set_dac_source(ch, int(source))
-        self.pvs_out["rf_control:dac_src"].set(core.read_reg("dac_src"), process=False)
+        follow(self.pvs_out["rf_control:dac_src"], core.read_reg("dac_src"))
         logger.info("DAC%d source -> %s", ch, ("none", "drive 0", "drive 1")[int(source)])
 
     def update_extra_rbvs(self):
@@ -354,7 +354,7 @@ class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
             self.pvs_in[f"rf_control:DAC{ch}:src:RBV"].set(src)
             out = self.pvs_out[f"rf_control:DAC{ch}:src"]
             if out.get() != src:
-                out.set(src, process=False)
+                follow(out, src)
 
 
 IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208, "zcu208-5g": Llrf5GZCU208}

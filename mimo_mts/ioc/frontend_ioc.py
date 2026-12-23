@@ -21,7 +21,7 @@ import math
 from softioc import builder
 
 from mimo_mts.drivers.frontend_control import FrontendControl
-from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc
+from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc, follow
 
 logger = logging.getLogger(__name__)
 
@@ -135,11 +135,11 @@ class FrontendIoc(MimoMtsIoc):
         self.pvs_in[self.ffe_prefix + "status"].set(msg)
 
     def _ffe_publish_att(self, s, a):
-        """Show the last written value of one attenuator on its setpoint (without processing) and RBV."""
+        """Show the last written value of one attenuator on its setpoint (without writing it again) and RBV."""
         name = self.ffe_att_pvs[s, a][0]
         db = self._ffe_att(s, a).get_db()
         if not math.isnan(db):
-            self.pvs_out[name].set(db, process=False)
+            follow(self.pvs_out[name], db)
         self.pvs_in[name + ":RBV"].set(db)
 
     def _ffe_set_att(self, s, a, db):
@@ -174,7 +174,7 @@ class FrontendIoc(MimoMtsIoc):
             ffe.power_up()  # new slice objects, every attenuator of the present slices at the maximum
             for s, a in self.ffe_att_pvs:
                 self._ffe_publish_att(s, a)
-            self.pvs_out[self.ffe_prefix + "rx_att"].set(ATT_MAX_DB, process=False)
+            follow(self.pvs_out[self.ffe_prefix + "rx_att"], ATT_MAX_DB)
             self._ffe_report("powered up, all attenuators at 31.5 dB")
         else:
             ffe.set_power(False)
