@@ -28,6 +28,29 @@ def desc(text: str) -> str:
     return text[:DESC_LEN]
 
 
+# softioc (pinned 4.7.1) has no public switch for this: the device behind the record wrapper and its always_update
+_ALWAYS_UPDATE = "_ProcessDeviceSupportOut__always_update"
+
+
+def follow(pv, value):
+    """
+    Show on output record pv a value the IOC applied itself (a clamped write, or a register another PV set), without
+    calling its on_update. set(value, process=False) alone stores the value but posts no monitor, so clients such as
+    Phoebus keep showing the old value. Processing after it posts the monitor (VAL now differs from the last value
+    posted) and skips on_update (the value equals the stored one), provided always_update is off while it runs.
+    """
+    pv.set(value, process=False)
+    dev = getattr(pv, "_RecordWrapper__device", None)
+    always = getattr(dev, _ALWAYS_UPDATE, None)
+    if always is None:  # another softioc: keep the value without a monitor rather than call on_update again
+        return
+    setattr(dev, _ALWAYS_UPDATE, False)
+    try:
+        pv.set(value)
+    finally:
+        setattr(dev, _ALWAYS_UPDATE, always)
+
+
 class MimoMtsIoc:
     def __init__(self, **kwargs) -> None:
         self.log_level = kwargs.get("log_level", logging.INFO)
@@ -431,7 +454,7 @@ class MimoMtsIoc:
             rows = int(round(ns / self.dac_row_ns))
             wg.wave_length = rows if 0 < rows < wg.bank_depth else 0
             applied = self._dac_length_ns(wg)
-            self.pvs_out[f"DAC{ch}:wave_length"].set(ns, process=False)
+            follow(self.pvs_out[f"DAC{ch}:wave_length"], ns)
             self.pvs_in[f"DAC{ch}:wave_length:RBV"].set(applied)
             logger.info("DAC%d waveform length %s ns -> %d rows (%.0f ns)", ch, ns, wg.wave_length, applied)
 
@@ -444,7 +467,7 @@ class MimoMtsIoc:
         """Update DAC{ch}:AWF / PWF (and with iq_pvs DAC{ch}:IWF / QWF, without writing the memory again)."""
         if iq_pvs:
             for part in ("I", "Q"):
-                self.pvs_out[f"DAC{ch}:{part}WF"].set(self.dac_ch_iq[ch][part], process=False)
+                follow(self.pvs_out[f"DAC{ch}:{part}WF"], self.dac_ch_iq[ch][part])
         amp, phs = self._dac_amp_phase(ch)
         self.pvs_in[f"DAC{ch}:AWF"].set(amp)
         self.pvs_in[f"DAC{ch}:PWF"].set(phs)
@@ -698,7 +721,7 @@ class MimoMtsIoc:
         period = int(round(self.dsp_clk_hz / rate_hz)) if rate_hz > 0 else 0
         period = min(period, 2**32 - 1)
         self.llrf_register_map.trig_period = period
-        self.pvs_out["rf_control:trig_period"].set(period, process=False)
+        follow(self.pvs_out["rf_control:trig_period"], period)
         self.pvs_in["trigger:rate_hz:RBV"].set(self._trig_rate_hz())
         logger.info("Internal trigger rate %s Hz -> trig_period %d cycles", rate_hz, period)
 
@@ -835,7 +858,7 @@ class MimoMtsIoc:
             if name == "pulse_length" and "DAC:wave_length" in self.pvs_out:
                 # per-DAC generators: the DAC pulse length is their wave_length (cycles of the 4 ns DSP clock)
                 ns = value * 4.0
-                self.pvs_out["DAC:wave_length"].set(ns, process=False)
+                follow(self.pvs_out["DAC:wave_length"], ns)
                 self._set_dac_length(range(len(self.ol.wave_gens)), ns)
 
         elif pv_name.startswith(f"{self.prefix}:rfdc_mixer:"):
@@ -881,9 +904,9 @@ class MimoMtsIoc:
                     cfg["freq_mhz"] = self.ol.adc_mixer_nco_freq_mhz
                     cfg["nyquist"] = self.ol.adc_mixer_nco_nyquist
                     cfg["phase"] = self.ol.adc_mixer_nco_phase
-                    self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_freq_mhz"].set(cfg["freq_mhz"], process=False)
-                    self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_nyquist"].set(cfg["nyquist"], process=False)
-                    self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_phase"].set(cfg["phase"], process=False)
+                    follow(self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_freq_mhz"], cfg["freq_mhz"])
+                    follow(self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_nyquist"], cfg["nyquist"])
+                    follow(self.pvs_out[f"rfdc_mixer:ADC{ch}:nco_phase"], cfg["phase"])
 
             # Global DAC: use set_dac_mixer() — all channels, synchronized
             elif field.startswith("dac_mixer_nco_"):
@@ -894,9 +917,9 @@ class MimoMtsIoc:
                     cfg["freq_mhz"] = self.ol.dac_mixer_nco_freq_mhz
                     cfg["nyquist"] = self.ol.dac_mixer_nco_nyquist
                     cfg["phase"] = self.ol.dac_mixer_nco_phase
-                    self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_freq_mhz"].set(cfg["freq_mhz"], process=False)
-                    self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_nyquist"].set(cfg["nyquist"], process=False)
-                    self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_phase"].set(cfg["phase"], process=False)
+                    follow(self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_freq_mhz"], cfg["freq_mhz"])
+                    follow(self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_nyquist"], cfg["nyquist"])
+                    follow(self.pvs_out[f"rfdc_mixer:DAC{ch}:nco_phase"], cfg["phase"])
 
         elif "pulse_stat" in pv_name:
             # Per-channel ADC: DSP:ADC?:pulse_stat:start|end
@@ -906,7 +929,7 @@ class MimoMtsIoc:
                 ch_type = match.group("type")
                 ch = int(match.group("ch"))
                 param = match.group("param")
-                self.pvs_out[f"{ch_type}{ch}:pulse_stat:{param}"].set(value, process=False)
+                follow(self.pvs_out[f"{ch_type}{ch}:pulse_stat:{param}"], value)
                 if param == "start_ns":
                     self.adc_pulse_start_ns[ch] = value
                 elif param == "end_ns":
@@ -933,18 +956,18 @@ class MimoMtsIoc:
             configs = self.adc_mixer_cfg if conv == "adc" else self.dac_mixer_cfg
             for ch, cfg in configs.items():
                 cfg.update(freq_mhz=nco, nyquist=zone, phase=phase)
-                self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_freq_mhz"].set(nco, process=False)
-                self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_nyquist"].set(zone, process=False)
-                self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:rf_freq_mhz"].set(rf_mhz, process=False)
-            self.pvs_out[f"rfdc_mixer:{conv}_mixer_nco_freq_mhz"].set(nco, process=False)
-            self.pvs_out[f"rfdc_mixer:{conv}_mixer_nco_nyquist"].set(zone, process=False)
+                follow(self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_freq_mhz"], nco)
+                follow(self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_nyquist"], zone)
+                follow(self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:rf_freq_mhz"], rf_mhz)
+            follow(self.pvs_out[f"rfdc_mixer:{conv}_mixer_nco_freq_mhz"], nco)
+            follow(self.pvs_out[f"rfdc_mixer:{conv}_mixer_nco_nyquist"], zone)
         else:
             ch = int(m.group("ch"))
             cfg = (self.adc_mixer_cfg if conv == "adc" else self.dac_mixer_cfg)[ch]
             cfg.update(freq_mhz=nco, nyquist=zone)
             getattr(self.ol, f"set_{conv}_mixer_ch")(ch, nco, zone, cfg["phase"])
-            self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_freq_mhz"].set(nco, process=False)
-            self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_nyquist"].set(zone, process=False)
+            follow(self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_freq_mhz"], nco)
+            follow(self.pvs_out[f"rfdc_mixer:{conv.upper()}{ch}:nco_nyquist"], zone)
 
     def drive_test_awg(self):
         """Drive DAC with a test arbitrary waveform"""
