@@ -19,7 +19,7 @@ async def wait_for_irq(ol):
 
 def main():
     parser = argparse.ArgumentParser(description="Test MIMO MTS Overlay")
-    parser.add_argument("--config", default="ALS_LLRF_ZCU208", help="Overlay configuration")
+    parser.add_argument("--config", default="MIMO_ZCU208", help="Overlay configuration")
     parser.add_argument("--trig_period", type=float, default=25e6, help="Trigger period in dsp_clk cycles")
     args = parser.parse_args()
 
@@ -29,7 +29,7 @@ def main():
     print(f"dsp_clk_mhz: {dsp_clk_mhz} MHz")
     print(f"trigger frequency: {dsp_clk_mhz * 1e6 / trig_period:.2f} Hz")
 
-    ol = MimoMtsOverlay(config="ALS_LLRF_ZCU208", download=True)
+    ol = MimoMtsOverlay(config=args.config, download=True)
 
     # setup internal trigger
     ol.rf_control.register_map.trig_period = trig_period

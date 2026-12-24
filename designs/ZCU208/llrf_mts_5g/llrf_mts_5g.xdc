@@ -4,6 +4,8 @@
 set_property -dict {PACKAGE_PIN B10 IOSTANDARD LVDS_25}     [get_ports PL_SYSREF_clk_p];
 set_property -dict {PACKAGE_PIN B8  IOSTANDARD LVDS_25}     [get_ports PL_CLK_clk_p];
 
+# CLK 104 AMS_SYSREF is inferred by sysref_in_0_diff_p by vivado
+
 # SYNC_IN on CLK 104 board (J42)
 set_property -dict {PACKAGE_PIN AU2  IOSTANDARD  LVCMOS18} [get_ports TRIG_IN];
 
@@ -111,10 +113,10 @@ set_property IOSTANDARD  LVCMOS18 [get_ports "ui_board_d_c"] ;# Bank  64 VCCO - 
 # -------------- -------------- -------------- -------------- -------------- -------------- -------
 # Synthesis Guidance
 # -------------- -------------- -------------- -------------- -------------- -------------- -------
-set_property BLOCK_SYNTH.RETIMING 1 [get_cells als_llrf_mts_i/rfdc/*]
-set_property BLOCK_SYNTH.STRATEGY {PERFORMANCE_OPTIMIZED} [get_cells als_llrf_mts_i/rfdc/*]
-set_property BLOCK_SYNTH.RETIMING 1 [get_cells als_llrf_mts_i/receiver*/m*/axis_dwidth_converter_0/*]
-set_property BLOCK_SYNTH.STRATEGY {PERFORMANCE_OPTIMIZED} [get_cells als_llrf_mts_i/receiver*/m*/axis_dwidth_converter_0/*]
+set_property BLOCK_SYNTH.RETIMING 1 [get_cells llrf_mts_5g_i/rfdc/*]
+set_property BLOCK_SYNTH.STRATEGY {PERFORMANCE_OPTIMIZED} [get_cells llrf_mts_5g_i/rfdc/*]
+set_property BLOCK_SYNTH.RETIMING 1 [get_cells llrf_mts_5g_i/receiver*/m*/axis_dwidth_converter_0/*]
+set_property BLOCK_SYNTH.STRATEGY {PERFORMANCE_OPTIMIZED} [get_cells llrf_mts_5g_i/receiver*/m*/axis_dwidth_converter_0/*]
 
 # -------------- -------------- -------------- -------------- -------------- -------------- -------
 # Timing Constraints
@@ -124,17 +126,17 @@ create_clock -period 6.4 -name gt_refclk [get_ports user_mgt_si570_clock_clk_p]
 
 set_clock_groups -asynchronous \
         -group [get_clocks -include_generated_clocks gt_refclk] \
-        -group [get_clocks -of_objects [get_pins als_llrf_mts_i/zynq_ultra_ps_e_0/pl_clk0]] \
+        -group [get_clocks -of_objects [get_pins llrf_mts_5g_i/zynq_ultra_ps_e_0/pl_clk0]] \
         -group [get_clocks -include_generated_clocks PL_CLK_clk]
+set_false_path -from [get_ports TRIG_IN]
 
 # Input Delay for PL_SYSREF to ensure MTS requirements via PG269
 set_input_delay -clock [get_clocks PL_CLK_clk] -min -add_delay 1.332 [get_ports PL_SYSREF_clk_p]
-set_input_delay -clock [get_clocks PL_CLK_clk] -max -add_delay 0.782 [get_ports PL_SYSREF_clk_p]
-set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets als_llrf_mts_i/clocktreeMTS/IBUFDS_PL_CLK/U0/USE_IBUFDS.GEN_IBUFDS[0].IBUFDS_I/O]
-set_property CLOCK_DEDICATED_ROUTE ANY_CMT_COLUMN [get_nets als_llrf_mts_i/clocktreeMTS/BUFG_PL_CLK/U0/BUFG_O[0]]
+set_input_delay -clock [get_clocks PL_CLK_clk] -max -add_delay 1.163 [get_ports PL_SYSREF_clk_p]
+set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets llrf_mts_5g_i/clocktreeMTS/IBUFDS_PL_CLK/U0/USE_IBUFDS.GEN_IBUFDS[0].IBUFDS_I/O]
+set_property CLOCK_DEDICATED_ROUTE ANY_CMT_COLUMN [get_nets llrf_mts_5g_i/clocktreeMTS/BUFG_PL_CLK/U0/BUFG_O[0]]
 
-set_false_path -from [get_pins {als_llrf_mts_i/clocktreeMTS/RFegressReset/U0/ACTIVE_LOW_PR_OUT_DFF[*].*/C}]
-set_false_path -from [get_ports TRIG_IN]
+set_false_path -from [get_pins {llrf_mts_5g_i/clocktreeMTS/RFegressReset/U0/ACTIVE_LOW_PR_OUT_DFF[*].*/C}]
 
 # -------------- -------------- -------------- -------------- -------------- -------------- -------
 # Bitstream Generation

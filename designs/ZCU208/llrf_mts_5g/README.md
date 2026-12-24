@@ -1,12 +1,13 @@
 # LLRF MTS 5 GS/s overlay (ZCU208)
 
-`als_llrf_core_mts` with the waveform memories of `mimo_mts_5g`, for pulses up to 30 us: the core's own signal buffers
+The uspas_llrf core (`axil_llrf_core`) at 5 GS/s with the waveform memories of `mimo_mts_5g`, for pulses up to 30 us: the core's own signal buffers
 hold only 2K samples (`SIG_BUF_AW` 11, fixed by its register map), so the long records stay outside it. Stage 1 of the
 plan (`doc/development_plan.md`, item 3): 10x decimation and interpolation at the validated 500 MHz fabric clock, the
 core unchanged.
 
-`llrf_mts_5g.tcl` patches `../als_llrf_mts/als_llrf_mts.tcl` as `als_llrf_core_mts.tcl` does (5 GS/s, 10x, `axil_llrf_core`
-at `0xA0400000`, 2 MiB) and sources `procs.tcl`, whose hierarchies replace the base's:
+The LBL208 build (`designs/LBL208/llrf_mts_5g`) uses the same block design, RTL and Makefile with its own constraints.
+Besides the converters (5 GS/s, 10x, MTS) and the EVR (GTY, `create_evr_gty.tcl`), UI board and front-end control, the
+block design has the core (`axil_llrf_core` at `0xA0400000`, 2 MiB) between two hierarchies:
 
 - **receiver**, per ADC I or Q stream (16): 16 bit at 500 MHz, widened to 32 bit (2 samples) at 250 MHz, to the core
   (`M00_AXIS` .. `M15_AXIS` in the order m00 m01 m02 m03 m10 .. m33 = the core's `s0_axis` .. `s15_axis`, 8 I/Q
@@ -20,9 +21,10 @@ at `0xA0400000`, 2 MiB) and sources `procs.tcl`, whose hierarchies replace the b
   the staged mode / CW value of all of them at once.
 
 The core is generated with `--n-in 8` (`axil_llrf_core` has 16 receive streams, those at or above `N_RX` see
-`tvalid` low), as is the core of `als_llrf_core_mts`.
+`tvalid` low).
 
-Constraints: `../als_llrf_mts/als_llrf_mts.xdc` with the instance renamed (make writes `llrf_mts_5g.xdc`).
+Configurations `ALS_LLRF_ZCU208` and `ALS_LLRF_LBL208` (`mimo_mts/config.py`), IOCs `llrf-zcu208-ioc` and
+`llrf-lbl208-ioc`. Tests on the board: `mimo_mts/tests/test_llrf5g.py`, and `test_ioc_llrf5g.py` through the IOC.
 
 ## Build
 

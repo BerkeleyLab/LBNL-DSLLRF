@@ -1,7 +1,7 @@
-"""axil_llrf_core: the LLRF block of als_llrf_mts on llrf_core_ip from uspas_llrf (plan step 19e).
+"""axil_llrf_core: the LLRF block of llrf_mts_5g on llrf_core_ip from uspas_llrf_core.
 
 The receive channel's I and Q streams carry 2 samples a beat (s0_axis, s1_axis), the drive stream 2 I/Q pairs,
-interleaved (m_axis), as the block design sets axil_llrf. One clock, 250 MHz, for the bus and the DSP. The core's
+interleaved (m_axis), as the block design sets it. One clock, 250 MHz, for the bus and the DSP. The core's
 register map comes from the IP's JSON, register access and expected values from the uspas_llrf_core package (its
 AXI4-Lite master and its model of the core). The shell register (ff_length) sits above the core's 1 MB window.
 """

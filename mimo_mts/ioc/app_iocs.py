@@ -10,6 +10,7 @@ from softioc import builder
 from mimo_mts.drivers.telemetry.max31785 import Max31785
 from mimo_mts.drivers.telemetry.mcrps_device import McrpsDevice
 from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc
+from mimo_mts.ioc.core_iocs import TRIG_EVR, LlrfCoreIoc
 from mimo_mts.ioc.frontend_ioc import FrontendIoc
 
 logger = logging.getLogger(__name__)
@@ -35,26 +36,23 @@ PSU_SENSOR_DESC = {
 }
 
 
-class AlsLlrfZCU208(MimoMtsIoc):
+class AlsLlrfZCU208(LlrfCoreIoc):
+    """ALS LLRF (llrf_mts_5g) on the ZCU208; internal trigger at boot."""
+
     def __init__(self, **kwargs):
         assert os.environ["BOARD"] == "ZCU208", "This IOC is only for ZCU208 board."
         kwargs.setdefault("ol_name", "ALS_LLRF_ZCU208")
         super().__init__(**kwargs)
 
-    def init_rf_control(self):
-        self.llrf_register_map.trig_sel = 0  # internal trigger
-        self.llrf_register_map.pulse_length = 4096  # * 4ns   XXX
-        self.llrf_register_map.trig_period = 125e6
-        self.llrf_register_map.trig_delay = 0
-        self.llrf_register_map.trig_divide = 1
-        self.llrf_register_map.dac_enable.dac_enable = 0  # DACs off at boot
-        # Set 50% maximum RF amplitude
-        self.llrf_register_map.amp_loop_setpoint = 32767 / self.ol.rf_control.tx_gain / 2
-        self.llrf_register_map.dac_enable.pulse_enable = 1
-        self.llrf_register_map.pulse_length = 100
 
+class AlsLlrfLBL208(LlrfCoreIoc, FrontendIoc):
+    """
+    ALS LLRF (llrf_mts_5g) on the LBL208, with the analog front end, chassis telemetry and front panel. The EVR trigger
+    is the boot source: without an EVR fiber set rf_control:trig_src to Int.
+    """
 
-class AlsLlrfLBL208(FrontendIoc):
+    TRIG_SEL = TRIG_EVR
+
     def __init__(
         self, ol_name="ALS_LLRF_LBL208", with_pmbus=True, n_fans=2, pulse_per_rev=2, pmbus_poll_delay=1.0, **kwargs
     ):
@@ -84,9 +82,9 @@ class AlsLlrfLBL208(FrontendIoc):
 
     def init_adc_cal(self):
         """
-        ALS LLRF drives a 5 us pulse at 6 x f_ref (~2998 MHz = 3 Fs/4, with Fs = 8 x f_ref and
-        f_ref = 499.64 MHz). At this ratio the gain/time-skew interleaving image folds onto the carrier, so any
-        calibration error is a carrier phase error, and GCB/TSCB cannot track the pulse (it ruins the calibration).
+        ALS LLRF drives short pulses at 6 x f_ref (~2998 MHz, f_ref = 499.64 MHz). GCB/TSCB cannot track a pulse (it
+        ruins the calibration), so they stay frozen. At Fs = 10 x f_ref the interleaving image does not fall on the
+        carrier, as it did at 8 x f_ref.
         Boot sequence (doc/adc_calibration_findings.md, "Boot options"): freeze, re-run the foreground calibration
         with the input muted (``restart_adc_tiles()``; TSCB stays frozen near zero), then restore GCB/TSCB from the
         board's calibration file if there is one. Train and save with the adc_cal:* PVs or ``ol.adc_cal``
@@ -100,20 +98,6 @@ class AlsLlrfLBL208(FrontendIoc):
             return
         self.restore_adc_cal()
         logger.info("ADC calibration: %s", self.adc_cal_status)
-
-    def _restart_adc_tiles_muted(self):
-        """
-        Run ``restart_adc_tiles()`` with the DAC drive disabled. The RX attenuators are already at 31.5 dB: the
-        FrontendControl driver sets them on every overlay load, and init_adc_cal() runs right after the load.
-        Signals not driven by this board (e.g. the master-oscillator reference) are only attenuated, not removed.
-        """
-        dac_enable = self.llrf_register_map.dac_enable
-        enabled = int(dac_enable.dac_enable)
-        dac_enable.dac_enable = 0
-        try:
-            self.ol.restart_adc_tiles()
-        finally:
-            dac_enable.dac_enable = enabled
 
     def create_ioc(self):
         super().create_ioc()
@@ -206,18 +190,6 @@ class AlsLlrfLBL208(FrontendIoc):
             name = f"chassis_fan_speed_{i + 1}"
             if pv_name.endswith(name):
                 self.max31785.set_fan_rpm(fan_id=i, value=value)
-
-    def init_rf_control(self):
-        self.llrf_register_map.trig_sel = 1  # EVR trigger
-        self.llrf_register_map.pulse_length = 4096  # * 4ns  XXX
-        self.llrf_register_map.trig_period = 125e6
-        self.llrf_register_map.trig_delay = 0
-        self.llrf_register_map.trig_divide = 1
-        self.llrf_register_map.dac_enable.dac_enable = 0  # DACs off at boot
-        # Set 50% maximum RF amplitude
-        self.llrf_register_map.amp_loop_setpoint = 32767 / self.ol.rf_control.tx_gain / 2
-        self.llrf_register_map.dac_enable.pulse_enable = 1
-        self.llrf_register_map.pulse_length = 100
 
 
 class MimoZCU208(MimoMtsIoc):

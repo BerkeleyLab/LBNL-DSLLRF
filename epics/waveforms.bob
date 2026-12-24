@@ -2540,26 +2540,7 @@ for param, name in zip(params, widget_names):
     <tooltip>Open ffe.bob for $(P) (LBL208 IOCs only)</tooltip>
   </widget>
   <widget type="action_button" version="3.0.0">
-    <name>LLRF loop (axil_llrf)...</name>
-    <actions>
-      <action type="open_display">
-        <file>llrf_loop_axil.bob</file>
-        <macros>
-          <P>$(P)</P>
-        </macros>
-        <target>window</target>
-        <description>LLRF loop (axil_llrf)...</description>
-      </action>
-    </actions>
-    <text>LLRF loop (als_llrf_mts)...</text>
-    <x>850</x>
-    <y>505</y>
-    <width>290</width>
-    <height>30</height>
-    <tooltip>Open llrf_loop_axil.bob for $(P) (als_llrf_mts IOCs, axil_llrf)</tooltip>
-  </widget>
-  <widget type="action_button" version="3.0.0">
-    <name>RF control (MIMO, als_llrf_mts)...</name>
+    <name>RF control (MIMO)...</name>
     <actions>
       <action type="open_display">
         <file>rf_control.bob</file>
@@ -2567,10 +2548,10 @@ for param, name in zip(params, widget_names):
           <P>$(P)</P>
         </macros>
         <target>window</target>
-        <description>RF control (MIMO, als_llrf_mts)...</description>
+        <description>RF control (MIMO)...</description>
       </action>
     </actions>
-    <text>RF control (MIMO, als_llrf_mts)...</text>
+    <text>RF control (MIMO)...</text>
     <x>850</x>
     <y>140</y>
     <width>290</width>

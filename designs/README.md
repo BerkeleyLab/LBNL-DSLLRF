@@ -61,8 +61,9 @@ Products, in `<BOARD>/<design>/_xilinx/`: the bitstream `<design>.bit`, the hard
 `<design>.xsa`. PYNQ needs the `.bit` and `.hwh` together; copy them to `mimo_mts/overlays/<board>/` on the board
 (the paths are set by `bitfile_name` in `mimo_mts/config.py`).
 
-CI (`.gitlab-ci.yml`) builds `mimo_mts_5g` for ZCU208 and LBL208, `llrf_mts_5g` for ZCU208 and `mimo_mts` for ZCU216,
-when RTL, `.xdc`, `.tcl` files or Makefiles change, and on every tag. The `.bit`, `.hwh`, logs and reports are kept as job artifacts for 4 weeks.
+CI (`.gitlab-ci.yml`) builds `mimo_mts_5g` and `llrf_mts_5g` for ZCU208 and LBL208, and `mimo_mts` for ZCU216, when
+RTL, `.xdc`, `.tcl` files or Makefiles change, and on every tag. The `.bit`, `.hwh`, logs and reports are kept as job
+artifacts for 4 weeks.
 To use them, download a pipeline's overlays into `mimo_mts/overlays/<board>/` (needs `glab` logged in to the GitLab
 host), then sync them to a board as below:
 

@@ -3,9 +3,10 @@ Write designs/ip/rtl/axil_llrf_core.json, the register description of axil_llrf_
 (mimo_mts/drivers/llrf_core.py) loads on the board, from the IP that `uspas-llrf-core gen` wrote (make ip).
 
 The board does not have uspas_llrf_core installed, so the description is committed, like the other axil_*.json. It
-holds the core's single-word registers (the buffers and tables are left out) as byte offsets, plus the wrapper's
-ff_length and dac_src, and for each register its width, sign and, for the writable ones, the boot value from the
-package's model of the core. Run it after regenerating the IP for a new core:
+holds the core's single-word registers as byte offsets, plus the wrapper's ff_length and dac_src, and for each register
+its width, sign and, for the writable ones, the boot value from the package's model of the core. The loops' feed-forward
+and modulation tables are in __metadata__ ("tables"); the core's buffers are left out. Run it after regenerating the IP
+for a new core:
 
     make ip && python gen_regmap.py
 """
@@ -20,11 +21,12 @@ from uspas_llrf_core.model.llrf_core import LLRFCore, dsp_config
 
 HERE = Path(__file__).resolve().parent
 FF_LENGTH_ADDR = 0x100000  # byte address of the wrapper's register, above the core's 1 MiB window
+LOOP_TABLE = re.compile(r"loop\d_(amp|phs)_(ff|mod)")
 SNAP_WORDS = 16  # the dsp status bank that a read of its slot 0 snapshots (lb_rd_mux window, 4 address bits)
 
 
 def boot_config():
-    """The model's configuration for als_llrf_mts: the USPAS one at a 4 ns DSP clock, all loops on receive channel 0."""
+    """The model's configuration for llrf_mts_5g: the USPAS one at a 4 ns DSP clock, all loops on receive channel 0."""
     config = dict(dsp_config["USPAS"])
     config["DSP_CLK_CYCLE"] = 4.0
     config["PRL_ADC_CHAN"] = config["LOOP0_ADC_CHAN"] = config["LOOP1_ADC_CHAN"] = 0
@@ -54,10 +56,19 @@ def regmap(ip_dir):
             "core": {k: meta[k] for k in ("command", "version", "design", "design_sha256") if k in meta},
             "boot_config": config,
             "snapshot": {"register": None, "words": SNAP_WORDS},
+            "tables": {},
         }
     }
     for name, reg in sorted(shell.items(), key=lambda kv: kv[1]["base_addr"]):
         if reg.get("addr_width", 0):
+            if LOOP_TABLE.fullmatch(name):
+                out["__metadata__"]["tables"][name] = {
+                    "address_offset": 4 * reg["base_addr"],
+                    "depth": 1 << reg["addr_width"],
+                    "description": reg["description"],
+                    "width": reg["data_width"],
+                    "signed": reg["sign"] == "signed",
+                }
             continue  # a buffer or table, not a register
         addr = reg["base_addr"]
         writable = "w" in reg["access"]

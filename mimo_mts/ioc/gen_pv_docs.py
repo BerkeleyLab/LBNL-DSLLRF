@@ -75,7 +75,26 @@ class FakeAdcCal:
 
 
 # Overlay configurations with one waveform generator per DAC (axil_wave_gen register map version 2)
-PER_DAC_GENERATORS = {"MIMO_5G_ZCU208", "MIMO_5G_LBL208"}
+PER_DAC_GENERATORS = {"MIMO_5G_ZCU208", "MIMO_5G_LBL208", "ALS_LLRF_ZCU208", "ALS_LLRF_LBL208"}
+# Overlays whose rf_control is the uspas_llrf core (LlrfCore) instead of axil_rf_control
+CORE_OVERLAYS = {"ALS_LLRF_ZCU208", "ALS_LLRF_LBL208"}
+
+
+def fake_core():
+    """An LlrfCore (ol.rf_control of llrf_mts_5g) whose registers are kept in memory, 0 at first."""
+    from mimo_mts.drivers.llrf_core import LlrfCore
+
+    core: Any = LlrfCore.__new__(LlrfCore)
+    regs = json.loads((ROOT / "designs/ip/rtl/axil_llrf_core.json").read_text())
+    core.regmap_info = regs.pop("__metadata__")
+    core.regs = core._registers = regs
+    core.snapshot_reg = core.regmap_info["snapshot"]["register"]
+    core.tables = core.regmap_info["tables"]
+    core._register_map = FakeRegisterMap()  # MimoMtsIoc.init() reads it before LlrfCoreIoc replaces it
+    mem: dict[int, int] = {}
+    core.read = lambda offset=0: mem.get(offset, 0)
+    core.write = mem.__setitem__
+    return core
 
 
 class FakeWaveGen:
@@ -116,8 +135,11 @@ class FakeOverlay:
         rates = self.ol_info.get("sampling_rate_hz", {})
         self.adc_sampling_rate = rates.get("adc", 4e9)
         self.dac_sampling_rate = rates.get("dac", 4e9)
-        regs = json.loads((ROOT / "designs/ip/rtl/axil_rf_control.json").read_text())
-        self.rf_control = types.SimpleNamespace(register_map=FakeRegisterMap(), _registers=regs, tx_gain=1.0)
+        if ol_name in CORE_OVERLAYS:
+            self.rf_control = fake_core()
+        else:
+            regs = json.loads((ROOT / "designs/ip/rtl/axil_rf_control.json").read_text())
+            self.rf_control = types.SimpleNamespace(register_map=FakeRegisterMap(), _registers=regs, tx_gain=1.0)
         mixer = self.ol_info["rfdc"]["mixer"]
         for key in ("adc_mixer_nco_freq_mhz", "adc_mixer_nco_nyquist", "adc_mixer_nco_phase",
                     "dac_mixer_nco_freq_mhz", "dac_mixer_nco_nyquist", "dac_mixer_nco_phase"):  # fmt: skip
@@ -262,7 +284,7 @@ GROUPS = [
     ("ADC waveforms and time axes", r"^(ADC|DSP):TWF$|WF$"),
     ("Pulse statistics", r"pulse_stat"),
     ("Trigger", r"^trigger:"),
-    ("RF control (`axil_rf_control` registers)", r"^rf_control:"),
+    ("RF control (`axil_rf_control` registers; `AlsLlrf*`: `axil_llrf_core`)", r"^rf_control:"),
     ("RFDC mixers", r"^rfdc_mixer:"),
     ("RF-ADC calibration", r"^adc_cal:"),
     ("Telemetry (LBL208)", r"^pmbus:"),

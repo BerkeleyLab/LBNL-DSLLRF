@@ -1,10 +1,9 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// LLRF block of als_llrf_mts built on llrf_core_ip, the IP that `uspas-llrf-core gen` writes from uspas_llrf
-// (plan step 19e). The IP is generated with --prefix ulc_, so its modules (pulse_gen, dsp_core and bedrock
-// copies among them) do not clash with this repository's. It has the ports of axil_llrf, so the block design keeps its connections; the IP replaces
-// axil_rf_control and llrf_dsp (dsp_core, pulse_gen, averager, interpolator and the permit logic).
+// LLRF block of llrf_mts_5g built on llrf_core_ip, the IP that `uspas-llrf-core gen` writes from uspas_llrf_core.
+// The IP is generated with --prefix ulc_, so its modules (pulse_gen and bedrock copies among them) do not clash with
+// this repository's. It covers the trigger and permit logic too: there is no axil_rf_control beside it.
 //
 // The IP must be generated for the stream widths of the parameters:
 //   uspas-llrf-core gen --prefix ulc_ --io axis --n-in 1 --samp-in S_AXIS_SAMP_NUM --samp-out M_AXIS_SAMP_NUM \
@@ -12,7 +11,7 @@
 //
 // AXI4-Lite, 21-bit byte address:
 //   0x00000-0xfffff  llrf_core_ip, register map in its gen/llrf_shell.json (word addresses)
-//   0x100000         ff_length: rows the feed-forward table (transmitter dac_streamer) plays after a trigger
+//   0x100000         ff_length: rows a feed-forward table plays after a trigger (pulse_length output)
 //   0x100004         dac_src: 2 bits per DAC (bits 2n+1:2n of DAC n), the drive that DAC adds to its waveform:
 //                    0 none, 1 drive 0, 2 drive 1 (dac_drive_sel); 0 at reset
 //   0x100008         sync_ctrl, the bit positions of axil_rf_control's dac_enable: bit 2 cw_apply, bit 3 capture_arm;
@@ -360,7 +359,7 @@ module axil_llrf_core #(
     );
 
     // registered: drive_enable comes through the core's interlock logic, and rf_permit_out fans out to the
-    // transmitter's dac_streamer and its URAMs
+    // transmitter's waveform generators
     reg rf_permit_r = 1'b0;
     always @(posedge clk) rf_permit_r <= drive_enable[0];
     assign rf_permit_out = rf_permit_r;

@@ -46,7 +46,7 @@ set_property BITSTREAM.CONFIG.UNUSEDPIN PULLNONE [current_design]
 set_property BITSTREAM.CONFIG.OVERTEMPSHUTDOWN ENABLE [current_design]
 set_property BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP [current_design]
 
-# Analog front-end control (frontend_control_axi SPI, as in als_llrf_mts): DACIO/ADCIO headers; on the LBL208 they
+# Analog front-end control (frontend_control_axi SPI, as in llrf_mts_5g): DACIO/ADCIO headers; on the LBL208 they
 # reach the front-end slices, on the ZCU208 they are unused header pins.
 set_property PACKAGE_PIN A9       [get_ports "DACIO_00"]; # Bank  87 VCCO - VCC1V8   - IO_L12N_AD8N_87
 set_property IOSTANDARD  LVCMOS18 [get_ports "DACIO_00"]; # Bank  87 VCCO - VCC1V8   - IO_L12N_AD8N_87

@@ -20,7 +20,7 @@
   </widget>
   <widget type="label" version="2.0.0">
     <name>Label</name>
-    <text>MIMO and als_llrf_mts IOCs. The IOCs of the uspas_llrf core (llrf_mts_5g) have none of these: their trigger, drive enables and pulse are on llrf_loop.bob.</text>
+    <text>MIMO IOCs. The IOCs of the uspas_llrf core (llrf_mts_5g) have none of these: their trigger, drive enables and pulse are on llrf_loop.bob.</text>
     <x>10</x>
     <y>45</y>
     <width>620</width>

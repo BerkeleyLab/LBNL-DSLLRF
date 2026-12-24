@@ -185,8 +185,8 @@ overlay, apply a tone at 3·Fs/5 and confirm the spurs 125 and 250 MHz away. The
 ## 5 GSPS (ZCU208, `llrf_mts_5g`)
 
 First check of the Fs = 10·f_ref case (section "Alternative" above), December 2026, with
-`doc/zcu208/adc_calibration_5g.ipynb` (`mimo_mts/utils/adc_cal_test.py`). Overlay `LLRF_5G_ZCU208`: Fs = 5000 MSPS,
-ADC NCO 3000 MHz in the 2nd Nyquist zone, RFDC decimation 10 (captures at 500 MSPS, ±250 MHz). CW tone from the
+`doc/zcu208/adc_calibration_5g.ipynb` (`mimo_mts/utils/adc_cal_test.py`). Overlay `LLRF_5G_ZCU208` (now
+`ALS_LLRF_ZCU208`): Fs = 5000 MSPS, ADC NCO 3000 MHz in the 2nd Nyquist zone, RFDC decimation 10 (captures at 500 MSPS, ±250 MHz). CW tone from the
 `wave_gen` of DAC0 through the unfiltered DAC0 → ADC0 loopback, carrier -27.8 dBFS (`wave_gen` amplitude 1.0). Each
 level is the mean of 5 spectra of 16 captures; ± is the standard deviation.
 

@@ -1,26 +1,19 @@
 """
-IOCs of als_llrf_core_mts, the pilot of uspas_llrf's llrf_core_ip in pynq_llrf (uspas_llrf plan step 19e): the ALS
-LLRF IOCs with the LLRF block's registers moved to the core's register map (designs/ip/rtl/axil_llrf_core.json).
+IOC base class for the uspas_llrf core (llrf_core_ip, axil_llrf_core), as in llrf_mts_5g; the IOCs of each board are in
+app_iocs.py (AlsLlrfZCU208, AlsLlrfLBL208).
 
-The rf_control:* PVs are the core's registers by their names (rf_control:loop0_amp_setpoint, rf_control:wave_trig_sel,
-...), and rf_control:ff_length is the feed-forward table's length. The drive is off at boot: turn it on with
-rf_control:soft_drive0_enable. trigger:rate_hz sets rf_control:int_trigger_period.
-
-The PV prefix is ALS_LLRF_<BOARD>, that of the ALS LLRF IOCs these replace (ALS_LLRF_CORE_<BOARD>, the overlay's
-name, would also make the longest record names exceed EPICS's 60 characters).
-
-Run on the board (no entry point while this is a pilot):
-
-    sudo -E python -m mimo_mts.ioc.core_iocs lbl208
+The rf_control:* PVs are the core's registers by their names (designs/ip/rtl/axil_llrf_core.json:
+rf_control:loop0_amp_setpoint, rf_control:wave_trig_sel, ...), and rf_control:ff_length is the feed-forward table's
+length. The drive is off at boot: turn it on with rf_control:soft_drive0_enable. trigger:rate_hz sets
+rf_control:int_trigger_period.
 """
 
-import argparse
 import logging
 
+import numpy as np
 from softioc import builder
 
 from mimo_mts.drivers.llrf_core import LlrfCore
-from mimo_mts.ioc.app_iocs import AlsLlrfLBL208, AlsLlrfZCU208
 from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc, follow
 
 logger = logging.getLogger(__name__)
@@ -79,9 +72,14 @@ class CoreRegisterMap:
 
 class LlrfCoreIoc(MimoMtsIoc):
     """
-    Base, before an ALS LLRF IOC class, for als_llrf_core_mts. TRIG_SEL is the boot trigger source. PULSE_LENGTH is the
-    boot pulse, in cycles of the 4 ns DSP clock, of both the loop's drive and the feed-forward table (pulse_length of
-    the ALS LLRF IOCs).
+    IOC of the core with the per-DAC waveform generators and
+    per-ADC-stream captures of mimo_mts_5g (the DAC*: and ADC* PVs of those IOCs). TRIG_SEL is the boot trigger source.
+    PULSE_LENGTH is the boot pulse, in cycles of the 4 ns DSP clock, of both the loop's drive and the feed-forward
+    table.
+
+    Each DAC adds the core's drive 0 or 1 to its waveform as set by rf_control:dac_src (2 bits per DAC: 0 none, 1
+    drive 0, 2 drive 1; all 0 at boot). The common capture arm and CW apply are bits of rf_control:sync_ctrl, pulsed by
+    the overlay (arm_captures(), apply_dac_settings()); a write of the PV pulses the bits written.
 
     Loop setpoints in counts and degrees, beside the raw registers (rf_control:loopN_*), for N = 0, 1 (+ :RBV each):
         rf_control:loopN:amp:adc      closed-loop amplitude target in ADC I/Q counts, the units of DSP:ADC{k}:AWF:
@@ -93,7 +91,18 @@ class LlrfCoreIoc(MimoMtsIoc):
         rf_control:loopN:phs_err:RBV  phase error in degrees (closed loop; 0 while open)
         rf_control:loopN:pulse_start  drive pulse start after the trigger in ns (loopN_pulse_start, DSP clock cycles)
         rf_control:loopN:pulse_len    drive pulse length in ns (loopN_pulse_high_len, DSP clock cycles)
+    Tables of each loop, as waveforms with one element per entry (+ :RBV each, read back after a write of the PV); an
+    entry lasts 4 ns * 2**loopN_pulse_res_shift from the start of the drive pulse, and a shorter write is padded with 0:
+        rf_control:loopN:ff:amp:dac   feed-forward amplitude added to the drive, in DAC I/Q counts (4096 entries)
+        rf_control:loopN:ff:phs       feed-forward phase added to the drive, in degrees (4096 entries)
+        rf_control:loopN:mod:amp:adc  modulation added to the amplitude setpoint, in ADC I/Q counts as amp:adc (16384)
+        rf_control:loopN:mod:phs      modulation added to the phase setpoint, in degrees (16384 entries)
+        rf_control:loopN:ff:TWF       time axis in ns of the ff tables; loopN:mod:TWF: of the modulation tables
+    The feed-forward tables are always added, in open and closed loop (zeros: off). The modulation tables play up to
+    entry loopN_mod_len, if loopN_amp_mod_enable or loopN_phs_mod_enable is on. The tables do not follow the setpoint.
     Choices as enum PVs, for drop-down lists (+ :RBV each):
+        rf_control:DAC{n}:src         the drive DAC n adds to its waveform (none, drive 0, drive 1), its two bits of
+                                      rf_control:dac_src
         rf_control:loopN:adc_chan     the ADC the loop measures (ADC0 ... ADC7), loopN_adc_chan
         rf_control:trig_src           the trigger source (Int, Ext, Soft, EVR, Always, Mixed), wave_trig_sel
     amp:adc and amp:dac write the same register (loopN_amp_setpoint), whose meaning follows loopN_amp_enable: a target
@@ -103,6 +112,7 @@ class LlrfCoreIoc(MimoMtsIoc):
     the RFDC's I/Q counts after its DDC, as the ADC and DAC waveforms show them.
     """
 
+    DAC_SOURCES = {"ZRST": "none", "ONST": "drive 0", "TWST": "drive 1"}
     TRIG_SEL = TRIG_INT
     PULSE_LENGTH = 100
 
@@ -161,6 +171,63 @@ class LlrfCoreIoc(MimoMtsIoc):
             ),
         }
 
+    def loop_tables(self, n):
+        """{PV suffix: (table, raw units per count or degree, DESC, EGU)} of loop n."""
+        core = self.ol.rf_control
+        return {
+            "ff:amp:dac": (f"loop{n}_amp_ff", 1 / core.tx_gain, f"Loop {n} feed-forward amp, DAC I/Q", "cnt"),
+            "ff:phs": (f"loop{n}_phs_ff", PHS_PER_DEG, f"Loop {n} feed-forward phase", "deg"),
+            "mod:amp:adc": (f"loop{n}_amp_mod", core.rx_gain, f"Loop {n} amp setpoint modulation, ADC I/Q", "cnt"),
+            "mod:phs": (f"loop{n}_phs_mod", PHS_PER_DEG, f"Loop {n} phase setpoint modulation", "deg"),
+        }
+
+    def _table_time(self, n, kind):
+        """Time axis in ns of loop n's "ff" or "mod" tables: an entry lasts 2**loopN_pulse_res_shift DSP clocks."""
+        core = self.ol.rf_control
+        ns = 1e9 / float(self.ol.ol_info.get("dsp_clk_hz", 250e6))
+        return np.arange(core.tables[f"loop{n}_amp_{kind}"]["depth"]) * ns * (1 << self._table_shift[n])
+
+    def add_table_pvs(self, prefix="rf_control:"):
+        core = self.ol.rf_control
+        self._table_shift = [core.read_reg(f"loop{n}_pulse_res_shift") for n in (0, 1)]
+        for n in (0, 1):
+            for kind, text in (("ff", "feed-forward"), ("mod", "modulation")):
+                name = f"{prefix}loop{n}:{kind}:TWF"
+                self.pvs_in[name] = builder.WaveformIn(
+                    name, self._table_time(n, kind), DESC=desc(f"Loop {n} {text} time axis"), EGU="ns"
+                )
+            for key, (table, scale, text, egu) in self.loop_tables(n).items():
+                name = f"{prefix}loop{n}:{key}"
+                value = core.read_table(table) / scale
+                self.pvs_out[name] = builder.WaveformOut(
+                    name,
+                    initial_value=value,
+                    on_update=lambda v, name=name, table=table, scale=scale: self._set_table(name, table, scale, v),
+                    always_update=True,
+                    blocking=True,  # a put with completion ends once the table is written and read back
+                    DESC=desc(text),
+                    EGU=egu,
+                )
+                self.pvs_in[f"{name}:RBV"] = builder.WaveformIn(f"{name}:RBV", value, DESC=desc(text), EGU=egu)
+
+    def _set_table(self, name, table, scale, value):
+        """Write a table from counts (clamped to the table's range) or degrees (wrapped), then read it back."""
+        core = self.ol.rf_control
+        value = np.asarray(value, dtype=float)
+        if not np.isfinite(value).all():
+            logger.warning("%s: not finite, table not written", name)
+            return
+        raw = np.rint(value * scale)
+        half = 1 << (core.tables[table]["width"] - 1)
+        if "_phs_" in table:
+            raw = (raw + half) % (2 * half) - half
+        elif raw.size and np.abs(raw).max() >= half:
+            logger.warning("%s: out of range, clamped to %.1f counts", name, (half - 1) / scale)
+            raw = np.clip(raw, -half, half - 1)
+        core.write_table(table, raw)
+        self.pvs_in[f"{name}:RBV"].set(core.read_table(table) / scale)
+        logger.info("%s -> %s (%d entries)", name, table, raw.size)
+
     def enum_pvs(self):
         """{PV suffix: (register, labels, DESC)}: registers holding a choice, as enum PVs."""
         n_adcs = self.ol.board.n_adcs
@@ -173,6 +240,7 @@ class LlrfCoreIoc(MimoMtsIoc):
 
     def add_rf_control_pvs(self, prefix="rf_control:"):
         super().add_rf_control_pvs(prefix)
+        self.add_table_pvs(prefix)
         r = self.llrf_register_map
         for n in (0, 1):
             for key, (reg, to_eng, to_raw, text, egu) in self.loop_units(n).items():
@@ -208,6 +276,27 @@ class LlrfCoreIoc(MimoMtsIoc):
                 f"{name}:RBV", initial_value=value, DESC=desc(f"{text} (readback)"), **states
             )
 
+        core = self.ol.rf_control
+        for ch in range(self.ol.board.n_dacs):
+            name = f"{prefix}DAC{ch}:src"
+            src = core.dac_source(ch)
+            self.pvs_out[name] = builder.mbbOut(
+                name,
+                initial_value=src,
+                on_update=lambda value, ch=ch: self._set_dac_source(ch, value),
+                DESC=desc(f"DAC{ch}: drive added to its waveform"),
+                **self.DAC_SOURCES,
+            )
+            self.pvs_in[f"{name}:RBV"] = builder.mbbIn(
+                f"{name}:RBV", initial_value=src, DESC=desc(f"DAC{ch}: drive added (readback)"), **self.DAC_SOURCES
+            )
+
+    def _set_dac_source(self, ch, source):
+        core = self.ol.rf_control
+        core.set_dac_source(ch, int(source))
+        follow(self.pvs_out["rf_control:dac_src"], core.read_reg("dac_src"))
+        logger.info("DAC%d source -> %s", ch, ("none", "drive 0", "drive 1")[int(source)])
+
     def _set_enum(self, name, reg, value):
         setattr(self.llrf_register_map, reg, int(value))
         follow(self.pvs_out[f"rf_control:{reg}"], int(value))
@@ -229,9 +318,17 @@ class LlrfCoreIoc(MimoMtsIoc):
         logger.info("%s = %s -> %s %d", name, value, reg, raw)
 
     def update_extra_rbvs(self):
-        """The loops' setpoints and errors in counts and degrees, from the register RBVs just read."""
+        """
+        The loops' setpoints and errors in counts and degrees, from the register RBVs just read; DAC{n}:src from
+        dac_src, also after a write of rf_control:dac_src itself.
+        """
         super().update_extra_rbvs()
         for n in (0, 1):
+            shift = int(self.pvs_in[f"rf_control:loop{n}_pulse_res_shift:RBV"].get())
+            if shift != self._table_shift[n]:
+                self._table_shift[n] = shift
+                for kind in ("ff", "mod"):
+                    self.pvs_in[f"rf_control:loop{n}:{kind}:TWF"].set(self._table_time(n, kind))
             for key, (reg, to_eng, to_raw, _, _) in self.loop_units(n).items():
                 raw = int(self.pvs_in[f"rf_control:{reg}:RBV"].get())
                 name = f"rf_control:loop{n}:{key}"
@@ -245,10 +342,17 @@ class LlrfCoreIoc(MimoMtsIoc):
             self.pvs_in[f"{name}:RBV"].set(raw)
             if int(self.pvs_out[name].get()) != raw:  # follow a write of the raw register
                 follow(self.pvs_out[name], raw)
+        core = self.ol.rf_control
+        for ch in range(self.ol.board.n_dacs):
+            src = core.dac_source(ch)
+            self.pvs_in[f"rf_control:DAC{ch}:src:RBV"].set(src)
+            out = self.pvs_out[f"rf_control:DAC{ch}:src"]
+            if out.get() != src:
+                follow(out, src)
 
     def init_rf_control(self):
         core = self.ol.rf_control
-        assert isinstance(core, LlrfCore), f"{type(self).__name__} needs als_llrf_core_mts (axil_llrf_core)"
+        assert isinstance(core, LlrfCore), f"{type(self).__name__} needs an overlay with axil_llrf_core"
         self.llrf_register_map = r = CoreRegisterMap(core)
         core.boot()
         r.soft_drive0_enable = 0  # drive off at boot; turn it on with rf_control:soft_drive0_enable
@@ -277,97 +381,24 @@ class LlrfCoreIoc(MimoMtsIoc):
         logger.info("Internal trigger rate %s Hz -> int_trigger_period %d cycles", rate_hz, period)
 
     def _restart_adc_tiles_muted(self):
-        """restart_adc_tiles() with the drive off (soft_drive0_enable, which also stops the feed-forward table)."""
+        """
+        restart_adc_tiles() with the drive off (soft_drive0_enable, which also stops the waveforms). On the LBL208 the
+        RX attenuators are already at 31.5 dB: the FrontendControl driver sets them on every overlay load, and
+        init_adc_cal() runs right after the load. Signals not driven by this board (e.g. the master-oscillator
+        reference) are only attenuated, not removed.
+
+        The restart resets the fabric logic (see restart_adc_tiles()): the core keeps its registers, but those of its
+        wrapper, the waveform generators and the captures are cleared and are set again here.
+        """
         r = self.llrf_register_map
         enabled = int(r.soft_drive0_enable)
+        wrapper = {name: int(getattr(r, name)) for name in ("ff_length", "dac_src")}
         r.soft_drive0_enable = 0
         try:
             self.ol.restart_adc_tiles()
+            for name, value in wrapper.items():
+                setattr(r, name, value)
+            self.init_wave_gens()
+            self.init_capture_mode()
         finally:
             r.soft_drive0_enable = enabled
-
-
-class AlsLlrfCoreZCU208(LlrfCoreIoc, AlsLlrfZCU208):
-    def __init__(self, **kwargs):
-        kwargs.setdefault("ol_name", "ALS_LLRF_CORE_ZCU208")
-        kwargs.setdefault("prefix", "ALS_LLRF_ZCU208")
-        super().__init__(**kwargs)
-
-
-class AlsLlrfCoreLBL208(LlrfCoreIoc, AlsLlrfLBL208):
-    TRIG_SEL = TRIG_EVR  # as AlsLlrfLBL208
-
-    def __init__(self, **kwargs):
-        kwargs.setdefault("ol_name", "ALS_LLRF_CORE_LBL208")
-        kwargs.setdefault("prefix", "ALS_LLRF_LBL208")
-        super().__init__(**kwargs)
-
-
-class Llrf5GZCU208(LlrfCoreIoc, AlsLlrfZCU208):
-    """
-    llrf_mts_5g: the core with the per-DAC waveform generators and per-ADC-stream captures of mimo_mts_5g (the DAC*:
-    and ADC* PVs of those IOCs). Each DAC adds the core's drive 0 or 1 to its waveform as set by rf_control:dac_src
-    (2 bits per DAC: 0 none, 1 drive 0, 2 drive 1; all 0 at boot). The common capture arm and CW apply are bits of
-    rf_control:sync_ctrl, pulsed by the overlay (arm_captures(), apply_dac_settings()); a write of the PV pulses
-    the bits written.
-
-    rf_control:DAC{n}:src (+ :RBV): the drive DAC n adds to its waveform (none, drive 0, drive 1), the two bits of
-    DAC n in rf_control:dac_src.
-    """
-
-    DAC_SOURCES = {"ZRST": "none", "ONST": "drive 0", "TWST": "drive 1"}
-
-    def __init__(self, **kwargs):
-        kwargs.setdefault("ol_name", "LLRF_5G_ZCU208")
-        kwargs.setdefault("prefix", "ALS_LLRF_ZCU208")
-        super().__init__(**kwargs)
-
-    def add_rf_control_pvs(self, prefix="rf_control:"):
-        super().add_rf_control_pvs(prefix)
-        core = self.ol.rf_control
-        for ch in range(self.ol.board.n_dacs):
-            name = f"{prefix}DAC{ch}:src"
-            src = core.dac_source(ch)
-            self.pvs_out[name] = builder.mbbOut(
-                name,
-                initial_value=src,
-                on_update=lambda value, ch=ch: self._set_dac_source(ch, value),
-                DESC=desc(f"DAC{ch}: drive added to its waveform"),
-                **self.DAC_SOURCES,
-            )
-            self.pvs_in[f"{name}:RBV"] = builder.mbbIn(
-                f"{name}:RBV", initial_value=src, DESC=desc(f"DAC{ch}: drive added (readback)"), **self.DAC_SOURCES
-            )
-
-    def _set_dac_source(self, ch, source):
-        core = self.ol.rf_control
-        core.set_dac_source(ch, int(source))
-        follow(self.pvs_out["rf_control:dac_src"], core.read_reg("dac_src"))
-        logger.info("DAC%d source -> %s", ch, ("none", "drive 0", "drive 1")[int(source)])
-
-    def update_extra_rbvs(self):
-        """DAC{n}:src from dac_src, also after a write of rf_control:dac_src itself."""
-        super().update_extra_rbvs()
-        core = self.ol.rf_control
-        for ch in range(self.ol.board.n_dacs):
-            src = core.dac_source(ch)
-            self.pvs_in[f"rf_control:DAC{ch}:src:RBV"].set(src)
-            out = self.pvs_out[f"rf_control:DAC{ch}:src"]
-            if out.get() != src:
-                follow(out, src)
-
-
-IOCS = {"zcu208": AlsLlrfCoreZCU208, "lbl208": AlsLlrfCoreLBL208, "zcu208-5g": Llrf5GZCU208}
-
-
-def main():
-    parser = argparse.ArgumentParser(description="ALS LLRF IOC on als_llrf_core_mts (llrf_core_ip pilot)")
-    parser.add_argument("board", choices=sorted(IOCS))
-    parser.add_argument("-d", "--debug", action="store_true", help="Enable debug logging")
-    args = parser.parse_args()
-    ioc = IOCS[args.board](log_level=logging.DEBUG if args.debug else logging.INFO)
-    ioc.run_ioc()
-
-
-if __name__ == "__main__":
-    main()

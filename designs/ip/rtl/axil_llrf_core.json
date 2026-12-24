@@ -32,6 +32,64 @@
     "snapshot": {
       "register": "evr_live_ts_lo",
       "words": 16
+    },
+    "tables": {
+      "loop0_amp_ff": {
+        "address_offset": 131072,
+        "depth": 4096,
+        "description": "loop 0 amp feed-forward table",
+        "width": 18,
+        "signed": true
+      },
+      "loop0_phs_ff": {
+        "address_offset": 147456,
+        "depth": 4096,
+        "description": "loop 0 phs feed-forward table",
+        "width": 18,
+        "signed": true
+      },
+      "loop1_amp_ff": {
+        "address_offset": 163840,
+        "depth": 4096,
+        "description": "loop 1 amp feed-forward table",
+        "width": 18,
+        "signed": true
+      },
+      "loop1_phs_ff": {
+        "address_offset": 180224,
+        "depth": 4096,
+        "description": "loop 1 phs feed-forward table",
+        "width": 18,
+        "signed": true
+      },
+      "loop0_amp_mod": {
+        "address_offset": 524288,
+        "depth": 16384,
+        "description": "loop 0 amp modulation table",
+        "width": 18,
+        "signed": true
+      },
+      "loop0_phs_mod": {
+        "address_offset": 589824,
+        "depth": 16384,
+        "description": "loop 0 phs modulation table",
+        "width": 18,
+        "signed": true
+      },
+      "loop1_amp_mod": {
+        "address_offset": 655360,
+        "depth": 16384,
+        "description": "loop 1 amp modulation table",
+        "width": 18,
+        "signed": true
+      },
+      "loop1_phs_mod": {
+        "address_offset": 720896,
+        "depth": 16384,
+        "description": "loop 1 phs modulation table",
+        "width": 18,
+        "signed": true
+      }
     }
   },
   "rf_pwr_hi": {
@@ -1079,7 +1137,7 @@
     "address_offset": 1048584,
     "size": 32,
     "access": "read-write",
-    "description": "bit 2: cw_apply, bit 3: capture_arm; a 0 to 1 write pulses the output (all wave_gens / all captures)",
+    "description": "bit 2: cw_apply, bit 3: capture_arm; a 0 to 1 write pulses it (all wave_gens, all captures)",
     "width": 4,
     "signed": false,
     "boot": 0

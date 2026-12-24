@@ -25,8 +25,8 @@ first steps and open questions. Update this file as items progress; repository c
 
 Next in line: the ADC calibration reruns (9) on both boards, now including 5 GSPS, after finding the cause of the LBL208
 `test_ioc_dac.py` failures (item 8, open); the front-end map of the other channels (15, step 3) follows the loopback
-cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208 and closes the loops (CW and pulsed); next the LBL208 build, then the
-`ALS_LLRF_*` configs move to it and `als_llrf_core_mts` retires, then decimation 20. The 5 GSPS spur measurements of
+cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208 and the LBL208 and closes the loops (CW on the ZCU208, pulsed on
+both); the `ALS_LLRF_*` configs use it; next the loop margins with core 0.2.0, then decimation 20. The 5 GSPS spur measurements of
 item 9 decide how the ALS LLRF application moves to 5 GSPS (16, the route the calibration findings recommend). Items 4
 and 5 both change the Vivado flow; doing the tool upgrade first avoids building the DFX flow twice. Items 2, 3, 5 and
 16 add PVs: regenerate `PVs.md` with them.
@@ -152,20 +152,24 @@ the CPU.
 
 ## 3. `llrf_mts_5g`: the LLRF core with per-DAC `wave_gen` and per-ADC `wave_cap`
 
-**State (2026-12-22).** Stage 1 for the ZCU208 is merged (MR !62): `llrf_mts_5g` built with timing met, and checked on
+**State (2026-12-23).** Stage 1 for the ZCU208 is merged (MR !62): `llrf_mts_5g` built with timing met, and checked on
 the hardware by `test_ioc_llrf5g.py` (through the IOC) and `test_llrf5g.py` (38/38 on the fully looped back board:
 drive routing, 30 µs waveforms, common arm and trigger). True CW drive (MR !65, CI build). Closed loop on the ZCU208
 loopback, core 0.1.0 RTL: CW (MR !66: 600 ADC counts and 80°, both loops) and pulsed (#19: 28 µs pulses, both loops
 settle within each pulse, integrator cleared per pulse as in the core's `test_pulse_closed_loop`), at 3000 MHz and
 at the 500 MHz buncher frequency; loop ADC chosen by register (`loopN:adc_chan`, MR !68). A ~450 kHz amplitude ripple
 at 3 GHz only, also in open loop and with the `wave_gen` tone, is most likely the DAC image aliasing through the
-unfiltered loopback (#19). The LBL208 build, the feed-forward tables, step responses and margins, and decimation 20
-remain.
+unfiltered loopback (#19); it is not seen on the LBL208, whose front end has a 3 GHz filter. The LBL208 overlay is built
+with timing met and tested on DAC6 -> ADC7 (`test_llrf5g.py`, `test_ioc_llrf5g.py`, 10/10 each). The feed-forward and
+setpoint modulation tables, now with PVs (`loopN:ff:*`, `loopN:mod:*`), work in open and closed loop on both boards
+(#19, `test_ioc_ff.py`): with the setpoint held at 0 over the loop delay (`loopN_mod_len` 114), the amplitude is within
+0.5% of the target from 48 ns after the edge or earlier. Remaining: the loop margins, moved to core 0.2.0 with its PI
+hold (uspas_llrf step 19g), and decimation 20.
 
 **Before.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
 and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
 `mimo_mts*` overlays have per-DAC generators and banked captures, and no feedback DSP. The `uspas_llrf` core
-(`llrf_core_ip`) is piloted in `als_llrf_core_mts`, at 5 GS/s with decimation and interpolation 10 (item 16): timing
+(`llrf_core_ip`) was piloted in `als_llrf_core_mts`, at 5 GS/s with decimation and interpolation 10 (item 16): timing
 met on both boards with uspas_llrf D46.
 
 **Goal.** `llrf_mts_5g`, a new overlay named after `mimo_mts_5g`: the LLRF core at 5 GS/s with the per-DAC `wave_gen`
@@ -219,17 +223,15 @@ and per-ADC `wave_cap` of `mimo_mts_5g`, and the EVR, UI board and front end (LB
   `PVs.md`), Phoebus pages.
 - CW mode as well as pulsed. Keep the ADC interleaving calibration frozen in both (MR !37).
 - Hardware (drive 0 to DAC6, seen on ADC7 through the loopback, then to another DAC), then the closed loop.
-- **Retire `als_llrf_core_mts`** (the pilot of item 16), once `llrf_mts_5g` covers both boards: remove
-  `designs/{ZCU208,LBL208}/als_llrf_core_mts`, the `ALS_LLRF_CORE_*` configs and the `AlsLlrfCore*` IOC classes of
-  `mimo_mts/ioc/core_iocs.py` (the `llrf_mts_5g` IOC and `LlrfCoreIoc` stay), and reword the pointers to it in the
-  `llrf_mts_5g` Makefile, README and Tcl, in `drivers/llrf_core.py` and in `core_iocs.py`. The pilot's built
-  `als_llrf_core_mts.{bit,hwh}` leave `mimo_mts/overlays/`.
-- **`ALS_LLRF_ZCU208` and `ALS_LLRF_LBL208` use `llrf_mts_5g.bit`** (`mimo_mts/config.py`: the entries now point at
-  `als_llrf_mts.bit`; the ZCU208 one first, as its overlay is built, the LBL208 one after the `llrf_mts_5g` build for
-  that board). The config carries the pilot's settings (5 GS/s, decimation and interpolation 10, MTS targets ADC 130 /
-  DAC 420, `LMX2594_5G.tcs`) and `LLRF_5G_ZCU208` merges into it. The `ALS_LLRF_*` IOC classes and entry points
-  (`llrf-{zcu208,lbl208}-ioc`) then run the core IOCs (`LlrfCoreIoc`, `core_iocs.py`), so `als_llrf_mts`,
-  `axil_llrf` and its IOC code have no user left: they follow the 4 GSPS overlays out (Related open work).
+- `als_llrf_core_mts`, the pilot of item 16, is retired: its designs, configurations and IOC classes are removed
+  (`llrf_mts_5g` covers both boards).
+- `ALS_LLRF_ZCU208` and `ALS_LLRF_LBL208` use `llrf_mts_5g.bit`, and `llrf-{zcu208,lbl208}-ioc` run the core IOCs
+  (`LlrfCoreIoc`). `als_llrf_mts` (4 GS/s) is removed with the DSP that the core replaces: `axil_llrf`, `llrf_dsp`,
+  `dsp_core`, `pi_scalar`, `averager`, `interpolator`, `axis_adder` and their testbenches. The notebooks that load it
+  (`doc/{zcu208,lbl208}/als_llrf_mts*.ipynb`, `adc_calibration.ipynb`, `adc_reload_variability.ipynb`) are records of
+  the 4 GS/s tests: they need a release or commit that still has it.
+- Open: the LBL208 front-panel menu (`drivers/fp_gui.py`) has the PV names of `axil_llrf`; port its RF control and
+  trigger pages to the core's, then set `front_panel_gui` again.
 - Later stage, decimation 20: RFDC fabric clock 250 MHz from `MTSclkwiz`'s existing 250 MHz output (the LMK's
   500 MHz PL clock is unchanged), one sample per clock, the core's averager and interpolator pass-through,
   `wave_gen`/`wave_cap` on the stream without clock converters. First a clocking and MTS test on its own (no core).
@@ -598,10 +600,9 @@ captures clean; MTS minimums ADC 100, DAC 400 samples. Closed loop moves to item
 
 ## Related open work
 
-- The 4 GSPS overlays (ZCU208 `mimo_mts`, and `als_llrf_mts` on both boards) are no longer built by CI (CI builds:
-  ZCU208 and LBL208 `mimo_mts_5g`, ZCU208 `llrf_mts_5g`, ZCU216 `mimo_mts`). They become obsolete once the LLRF
-  application runs at 5 GSPS (item 3, `llrf_mts_5g`); until the LBL208 `llrf_mts_5g` build, the LBL208
-  `als_llrf_mts` is built locally. The design directories stay until item 3 retires them.
+- The 4 GSPS overlays (ZCU208 `mimo_mts`, `mimo_mts_iq`) are no longer built by CI (CI builds: ZCU208 and LBL208
+  `mimo_mts_5g` and `llrf_mts_5g`, ZCU216 `mimo_mts`). The LLRF application runs at 5 GSPS (item 3); retiring them is
+  still to decide.
 - ADC calibration, longer term: pilot-tone injection (one spare DAC, splitter, a coupler per phase-critical ADC)
   for training at boot (item 9 covers the reruns).
 

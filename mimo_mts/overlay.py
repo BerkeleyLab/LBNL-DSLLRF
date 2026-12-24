@@ -309,6 +309,10 @@ class MimoMtsOverlay(Overlay):
         ZCU208), so GCB/TSCB stay frozen if they were. MTS is re-synchronized (DAC tiles are
         reset too) and the mixers are set back to the overlay defaults, so per-channel mixer
         settings must be re-applied.
+
+        The MTS clock (MMCM) is reset on the way, which resets the fabric logic on it: the registers
+        of the waveform generators (trigger mode, length, mode), of the captures (one-shot) and of the
+        axil_llrf_core wrapper (ff_length, dac_src) are cleared and must be written again.
         """
         for tile in range(4):
             if self.board.active_adc_tiles >> tile & 1:
