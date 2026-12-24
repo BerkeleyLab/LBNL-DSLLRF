@@ -8,6 +8,7 @@ Hardware investigation for MR !37, November 2026. Notebooks with the raw outputs
 - `doc/zcu208/adc_calibration.ipynb`: ZCU208, calibration states, pulsed tracking, training at 3·Fs/4, restore tests.
 - `doc/zcu208/adc_reload_variability.ipynb`: ZCU208, load-to-load variability, tile restarts, clock re-programming.
 - `doc/lbl208/adc_calibration.ipynb`: LBL208 version, with the analog front end (see "LBL208" below).
+- `doc/{zcu208,lbl208}/adc_calibration_5g.ipynb`: 5 GSPS on both boards (see the "5 GSPS" sections).
 
 ## Setup (ZCU208 measurements)
 
@@ -219,9 +220,63 @@ level is the mean of 5 spectra of 16 captures; ± is the standard deviation.
 - Still applies at 5 GSPS: tracking stays frozen during pulses (it corrupts the coefficients whatever Fs is), and HD4
   lands on the carrier (static, amplitude-dependent).
 
-Next: the same notebook on the LBL208 once `llrf_mts_5g` is built for it, with more drive and the 3 GHz band-pass
-filter in the front-end loopback (no DAC-image alias, no level jumps) and a probe frequency whose gain/skew image
-falls inside the capture band, to measure the image and SFDR trained and untrained.
+The LBL208 run below has the drive level, the filter and the probe frequency to measure the image as well.
+
+## 5 GSPS (LBL208, `llrf_mts_5g`)
+
+December 2026, `doc/lbl208/adc_calibration_5g.ipynb`, overlay `ALS_LLRF_LBL208`. DAC6 → ADC7 loopback through the front
+end with its 3 GHz filter (DAC6 attenuator 15 dB, ADC7 attenuators 2/2 dB). ADC NCO at 3110 MHz, so that the tone, the
+offset spur (3125 MHz) and the gain/skew image (10·Fs/8 − f_in: 3260 MHz for the 2990 MHz probe) are all in the capture
+band. Carrier -15.6 dBFS, constant within 0.1 dB over the reloads. One channel (ADC7), one board.
+
+**Mode 2, the setting of the overlay** (2990 MHz probe, mean of 5 spectra):
+
+| State | Image, 3260 MHz | Offset spur, 3125 MHz |
+|---|---|---|
+| tracking with the tone on, then frozen | -44.3 dBc | -68.2 dBc |
+| trained 60 s on the probe, frozen | -44.3 dBc | -68.4 dBc |
+| three reloads, frozen at startup values | -45.4, -41.0, -45.4 dBc | -72.4, -69.7, -72.9 dBc |
+| + restore from file | -42.4, -40.7, -42.5 dBc | -70.5, -70.2, -71.4 dBc |
+| freeze + muted `restart_adc_tiles()` (**IOC without a calibration file**) | -50.2, -55.8, -57.5 dBc | -83.4, -80.4, -80.9 dBc |
+| + restore from file | -50.1, -49.8, -49.8 dBc | -82.3, -82.3, -81.4 dBc |
+
+**Calibration modes** (sections 9 and 10 of the notebook). For each run: overlay reloaded, mode set, ADC7's tile
+restarted without signal with `StartUp()`; image level with the calibration frozen, then trained on the probe (5 s; 60 s
+in the AutoCal reference run).
+
+| Run | Carrier, 2990 MHz | Frozen after restart, 2990 / 3060 MHz probe | Trained, 2990 / 3060 MHz probe |
+|---|---|---|---|
+| Mode 2 | -15.5 dBFS | -57.5 / -58.5 dBc | -44.0 / -44.8 dBc |
+| Mode 1 | -17.5 dBFS | -54.5 / -54.7 dBc | -55.6 / -55.8 dBc |
+| AutoCal, first run | -15.5 dBFS | -61.1 / -61.1 dBc | **-65.7 / -63.6 dBc** |
+| AutoCal, reference | -17.3 dBFS | not measured | **-38.9 / -38.5 dBc** |
+| AutoCal, restart 0 | -17.4 dBFS | -54.9 / -54.4 dBc | -39.0 / -38.5 dBc |
+| AutoCal, restart 1 | -15.7 dBFS | -58.8 / -59.4 dBc | -41.1 / -41.8 dBc |
+| AutoCal, restart 2 | -17.4 dBFS | -57.0 / -56.4 dBc | -39.1 / -38.6 dBc |
+
+Restoring the file of the AutoCal reference run gave -50.2, -46.9 and -48.9 dBc (2990 MHz), worse than not restoring.
+
+- **Nothing on the carrier**, as on the ZCU208: with a 3000 MHz tone the image is at 3250 MHz (-44 dBc) and the offset
+  spur at 3125 MHz. The calibration sets the SFDR, not the accuracy of the carrier amplitude and phase.
+- **Do not train at 5 GSPS.** Training raised the image in Mode 2 and in the three AutoCal repeats, by 13 to 18 dB. The
+  good AutoCal result of the first run did not repeat, at either carrier level; the cause of the difference is not known.
+- **Freeze + restart without signal, and no calibration file**, is the best repeatable state: -50 to -61 dBc over nine
+  restarts in the three modes. This is what the IOC does without `/boot/adc_cal_5g.json`; do not create that file.
+- **The mode makes no clear difference in that state**: at 2990 MHz AutoCal gave -55 to -61 dBc (4 restarts), Mode 2 -50
+  to -58 dBc (4 restarts), Mode 1 -54.5 dBc (1). There is no reason here to change the overlays from Mode 2, the default
+  of the IP.
+- **The frequency ranges of PG269 do not explain it.** After aliasing, 2990 MHz is at 0.402·Fs (Mode 1 range) and
+  3060 MHz at 0.388·Fs (Mode 2 range), but Mode 2 trains badly at both, and AutoCal, meant for any frequency, too. The
+  4 GSPS probe, where Mode 2 trains well, is at 0.257·Fs.
+- **Two carrier levels after `StartUp()` of the single tile**: about -15.6 dBFS in 3 runs and -17.4 dBFS in 4, the same
+  before and after training, in AutoCal as well as Mode 1. It is not an effect of the mode. The seven loads and restarts
+  with `Reset()` of all tiles (`restart_adc_tiles()`, as in the IOC) all gave -15.5 to -15.6 dBFS. Cause not known; do
+  not restart a single tile with `StartUp()` in operation.
+- **Changing the mode.** Set it, then `StartUp()` of the running tile, which keeps the current settings; `Reset()` goes back
+  to the settings of the bitstream. `ShutDown()` of all ADC tiles followed by `StartUp()`, the sequence of PG269, timed
+  out (tile 1, the clock source of the others, at state 3); an overlay reload recovers it.
+- The loopback gain rises with the drive (+27 % from amplitude 0.125 to 1.0, phase about 1° over the upper half). The
+  curve is the same with 10 dB more ADC attenuation, so it comes from ahead of the ADC attenuators.
 
 ## Training (pilot) tone at boot
 
@@ -280,7 +335,9 @@ channel, allows retraining at every boot (about 60 s, then freeze), which gave -
 4. Boot policy: done (freeze → muted `restart_adc_tiles()` → restore). To verify on the LBL208: repeat step 15 with
    the DAC disabled during the restart, and sweep the carrier phase to measure the peak error against 0.1°.
 5. Longer term: pilot-tone injection for training at boot, or Fs = 10·f_ref (sections above). The ZCU208 check at
-   5 GSPS confirms the offset spur 125 MHz from a 3·Fs/5 carrier and nothing on it (section "5 GSPS").
+   5 GSPS confirms the offset spur 125 MHz from a 3·Fs/5 carrier and nothing on it (section "5 GSPS"); so does the LBL208.
+6. Why training at 5 GSPS raises the image, and why AutoCal trained well once in five runs (section "5 GSPS (LBL208)").
+   It affects only the SFDR. At 4 GSPS AutoCal was not tried; Mode 2 trains well there.
 
 ## LBL208
 

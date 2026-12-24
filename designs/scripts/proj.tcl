@@ -249,7 +249,7 @@ switch $board_id {
   }
   "zcu216" {
     set board_part "xilinx.com:zcu216:part0:2.0"
-    set project_part "xczu29dr-ffvf1760-2-e"
+    set project_part "xczu49dr-ffvf1760-2-e"
     # set project_part [get_property PART_NAME [current_board_part]]
   }
   "lbl208" {
