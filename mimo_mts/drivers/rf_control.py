@@ -7,7 +7,7 @@ CORDIC_GAIN = 1.646760258
 
 
 class RfControl(DefaultIP):
-    bindto = ["xilinx.com:module_ref:axil_rf_control:1.0", "xilinx.com:module_ref:axil_llrf:1.0"]
+    bindto = ["xilinx.com:module_ref:axil_rf_control:1.0"]
 
     def __init__(self, description):
         ip_path = Path(__file__).resolve().parent.parent.parent / "designs" / "ip"

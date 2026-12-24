@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from pynq import DefaultIP
 
 from mimo_mts.drivers.rf_control import CORDIC_GAIN
@@ -16,13 +17,14 @@ CORE_SHIFT = 2
 
 class LlrfCore(DefaultIP):
     """
-    axil_llrf_core: the LLRF block of als_llrf_core_mts, built on llrf_core_ip from uspas_llrf (plan step 19e).
+    axil_llrf_core: the LLRF block of llrf_mts_5g, built on llrf_core_ip from uspas_llrf.
 
     Its register description, designs/ip/rtl/axil_llrf_core.json, is written by designs/ip/axil_llrf_core/gen_regmap.py
     from the generated IP. Registers narrower than 32 bits are masked on write and sign-extended on read where signed:
     use read_reg()/write_reg() (or read_registers()) rather than register_map for those. The dsp status words (the
     registers marked "snapshot") read a snapshot that a read of the bank's slot 0 takes: read_registers() and
-    read_status() take it first.
+    read_status() take it first. The loops' feed-forward and modulation tables (self.tables: loop0_amp_ff, ...) are read
+    and written with read_table() and write_table().
     """
 
     bindto = ["xilinx.com:module_ref:axil_llrf_core:1.0"]
@@ -36,6 +38,7 @@ class LlrfCore(DefaultIP):
         description["registers"] = regs
         super().__init__(description)
         self.snapshot_reg = self.regmap_info["snapshot"]["register"]
+        self.tables = self.regmap_info["tables"]
 
     @property
     def tx_gain(self):
@@ -63,6 +66,32 @@ class LlrfCore(DefaultIP):
         if not lo <= value <= hi:
             raise ValueError(f"{name}: {value} out of range [{lo}, {hi}]")
         self.write(reg["address_offset"], value & ((1 << reg["width"]) - 1))
+
+    def read_table(self, name):
+        """All entries of a loop's table (loopN_amp_ff, loopN_phs_ff, loopN_amp_mod, loopN_phs_mod), raw."""
+        table = self.tables[name]
+        base, width = table["address_offset"], table["width"]
+        raw = np.array([self.read(base + 4 * k) for k in range(table["depth"])], dtype=np.int64)
+        raw &= (1 << width) - 1
+        return np.where(raw >> (width - 1), raw - (1 << width), raw) if table["signed"] else raw
+
+    def write_table(self, name, values):
+        """
+        Write a loop's table from raw values, one per entry from entry 0; the entries after the last value become 0.
+        Pulses that play during the write use a mix of the old and new entries.
+        """
+        table = self.tables[name]
+        base, depth, width = table["address_offset"], table["depth"], table["width"]
+        values = np.asarray(values, dtype=np.int64)
+        lo = -(1 << (width - 1)) if table["signed"] else 0
+        hi = (1 << (width - (1 if table["signed"] else 0))) - 1
+        if values.ndim != 1 or values.size > depth:
+            raise ValueError(f"{name}: at most {depth} values in one dimension, got shape {values.shape}")
+        if values.size and not (lo <= values.min() and values.max() <= hi):
+            raise ValueError(f"{name}: values out of range [{lo}, {hi}]")
+        words = np.pad(values, (0, depth - values.size)) & ((1 << width) - 1)
+        for k, word in enumerate(words.tolist()):
+            self.write(base + 4 * k, word)
 
     def dac_source(self, dac):
         """The drive that a DAC adds to its waveform: 0 none, 1 drive 0, 2 drive 1."""

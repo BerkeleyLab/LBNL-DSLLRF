@@ -1,4 +1,4 @@
-# axil_llrf_core: the LLRF block of als_llrf_mts on llrf_core_ip from uspas_llrf (plan step 19e).
+# axil_llrf_core: the LLRF block of llrf_mts_5g on llrf_core_ip from uspas_llrf_core.
 # Needs uspas_llrf_core installed (`uspas-llrf-core` on PATH), so it is not under ../tb, which CI runs.
 # See README.md.
 include ../../../dir_list.mk

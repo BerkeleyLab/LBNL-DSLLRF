@@ -117,15 +117,16 @@ bitfile_synthesis_zcu216:
 
 # ZCU208/LBL208 overlays: built when their RTL, constraints, block design or Makefile change, and on every tag
 # (for the release below). The matrix lists the 5 GSPS production overlays: mimo_mts_5g (Mimo5GZCU208, Mimo5GLBL208;
-# MimoZCU216 above) and llrf_mts_5g, which takes over AlsLlrfZCU208 (development_plan.md item 3). The 4 GSPS overlays
-# (als_llrf_mts, ZCU208 mimo_mts, mimo_mts_iq) and others (base, ...) are built locally.
+# MimoZCU216 above) and llrf_mts_5g (AlsLlrfZCU208, AlsLlrfLBL208). The 4 GSPS overlays (ZCU208 mimo_mts,
+# mimo_mts_iq) and others (base, ...) are built locally.
 bitfile_synthesis_208:
   variables:
-    # the uspas_llrf core release that overlays generating the core (`uspas-llrf-core gen` in their Makefile) build with
+    # the uspas_llrf core release that overlays generating the core build with (`uspas-llrf-core gen` in their Makefile
+    # or in the ZCU208 one, which the LBL208's includes)
     USPAS_LLRF_CORE: uspas-llrf-core==0.1.0
   before_script:
     - |
-      if grep -q 'uspas-llrf-core gen' designs/${BOARD}/${OVERLAY}/Makefile; then
+      if grep -qs 'uspas-llrf-core gen' designs/${BOARD}/${OVERLAY}/Makefile designs/ZCU208/${OVERLAY}/Makefile; then
         python3 -m venv /tmp/ulc && /tmp/ulc/bin/pip install -q "$USPAS_LLRF_CORE"
         export PATH=/tmp/ulc/bin:$PATH
       fi
@@ -168,7 +169,7 @@ bitfile_synthesis_208:
       - BOARD: [ZCU208]
         OVERLAY: [mimo_mts_5g, llrf_mts_5g]
       - BOARD: [LBL208]
-        OVERLAY: [mimo_mts_5g]
+        OVERLAY: [mimo_mts_5g, llrf_mts_5g]
 
 # On a tag: publish the overlays built above as a GitLab release (files kept with the job, linked from the release).
 # Tag only after the synthesis jobs can pass, e.g. `git tag -a v2026.2 -m "..." && git push origin v2026.2`.

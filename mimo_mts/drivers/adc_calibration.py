@@ -55,8 +55,17 @@ FREEZE_TIMEOUT_S = 10e-3
 
 FILE_FORMAT_VERSION = 1
 
-# One calibration file per physical board, outside the repository.
-DEFAULT_CAL_FILE = Path(os.environ.get("MIMO_MTS_ADC_CAL_FILE", "/etc/mimo_mts/adc_cal.json"))
+# One calibration file per physical board and sampling rate, outside the repository. An overlay configuration can name
+# another file (adc_cal_file); the environment variable takes precedence over both, see cal_file().
+CAL_FILE_ENV = "MIMO_MTS_ADC_CAL_FILE"
+DEFAULT_CAL_FILE = Path(os.environ.get(CAL_FILE_ENV, "/etc/mimo_mts/adc_cal.json"))
+
+
+def cal_file(ol_info: dict) -> Path:
+    """The calibration file for an overlay: the environment's, else its configuration's, else the default."""
+    if CAL_FILE_ENV in os.environ:
+        return Path(os.environ[CAL_FILE_ENV])
+    return Path(ol_info.get("adc_cal_file", DEFAULT_CAL_FILE))
 
 
 def _default_coeff_struct():

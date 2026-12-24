@@ -1,11 +1,10 @@
 # axil_llrf_core
 
-The LLRF block of `als_llrf_mts` built on `llrf_core_ip`, the IP that `uspas-llrf-core gen` writes from
-[uspas_llrf_core](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf_core) (formerly in uspas_llrf) (its plan step 19e). `designs/ip/rtl/axil_llrf_core.v`
-has the ports of `axil_llrf`, so the block design keeps its connections. The IP replaces `axil_rf_control` and
-`llrf_dsp`: `dsp_core`, `pulse_gen`, the averager, the interpolator and the permit logic. The IP is generated with
-`--prefix ulc_`, which renames all its modules (its own `pulse_gen`, `dsp_core` and bedrock copies among them,
-`ulc_llrf_core_ip` the top), so they don't clash with this repository's modules in the overlay build.
+The LLRF block of `llrf_mts_5g` built on `llrf_core_ip`, the IP that `uspas-llrf-core gen` writes from
+[uspas_llrf_core](https://gitlab.lbl.gov/uspas-llrf/uspas_llrf_core). The IP holds the feedback loops, their averagers
+and interpolators, the pulse generators, the trigger sources and the permit logic, so there is no `axil_rf_control`
+beside it. It is generated with `--prefix ulc_`, which renames all its modules (its own `pulse_gen` and bedrock copies
+among them, `ulc_llrf_core_ip` the top), so they don't clash with this repository's modules in the overlay build.
 
 This directory holds its cocotb testbench. It needs `uspas_llrf_core` installed, so it is not under `../tb`, which CI
 runs.
@@ -18,7 +17,7 @@ uspas-llrf-core config --bedrock-check bedrock   # this repository's bedrock mat
 make                                             # generates ip/, then runs the tests (Verilator)
 ```
 
-The IP is generated for the streams the block design gives `axil_llrf` (`S_AXIS_SAMP_NUM=2`,
+The IP is generated for the streams the block design gives it (`S_AXIS_SAMP_NUM=2`,
 `M_AXIS_SAMP_NUM=4`): `--prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13`. `make` treats an
 existing `ip/` as up to date: after installing a new core, `rm -rf ip` first.
 
@@ -29,7 +28,7 @@ AXI4-Lite, 21-bit byte address:
 | Byte address | Target |
 |---|---|
 | `0x000000`-`0x0fffff` | `llrf_core_ip`: register map in `ip/gen/llrf_shell.json` (word addresses), C header `ip/llrf_regs_addr.h` |
-| `0x100000` | `ff_length`: rows the feed-forward table (transmitter `dac_streamer`) plays after a trigger; drives `pulse_length` |
+| `0x100000` | `ff_length`: rows a feed-forward table plays after a trigger; drives `pulse_length` |
 | `0x100004` | `dac_src`: 2 bits per DAC (DAC n at bits 2n+1:2n), the drive its `dac_drive_sel` adds to the waveform: 0 none, 1 drive 0, 2 drive 1; output `dac_src` (8 DACs, `N_DAC`) |
 
 | Port | Connection |
@@ -52,7 +51,7 @@ snapshot: a read of `evr_live_ts_lo` takes it, and reads of the others return it
 ## Tests
 
 `test_axil_llrf_core.py`, with the register map from the IP's JSON and the expected values from the package's model of
-the core (`uspas_llrf_core.model`), as `../core_trial`:
+the core (`uspas_llrf_core.model`):
 
 - `test_registers`: the model's boot-time registers and `ff_length`, through the bus split
 - `test_dac_src`: `dac_src` reset, read back, field width and independence from `ff_length`

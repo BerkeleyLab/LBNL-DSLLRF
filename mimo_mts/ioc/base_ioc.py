@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from softioc import asyncio_dispatcher, builder, softioc
 
-from mimo_mts.drivers.adc_calibration import DEFAULT_CAL_FILE
+from mimo_mts.drivers.adc_calibration import cal_file
 from mimo_mts.drivers.wave_gen import MODE_SINGLE
 from mimo_mts.overlay import MimoMtsOverlay
 from mimo_mts.utils.rfdc_freq import nco_to_rf, rf_to_nco
@@ -59,7 +59,7 @@ class MimoMtsIoc:
         self.prefix = kwargs.get("prefix", ol_name)
         self.ioc_name = self.prefix + ":ioc"  # devIocStats records, under the IOC prefix
         self.ol: MimoMtsOverlay = self._load_overlay(kwargs.get("ol"))
-        self.adc_cal_file = Path(kwargs.get("adc_cal_file", DEFAULT_CAL_FILE))
+        self.adc_cal_file = Path(kwargs.get("adc_cal_file") or cal_file(self.ol.ol_info))
         self.adc_cal_status = "not initialized"
         self.init()
 
@@ -1021,7 +1021,7 @@ def main():
         "--ol_name",
         default="MIMO",
         help="overlay config",
-        choices=["MIMO_ZCU208", "MIMO_ZCU216", "ALS_LLRF_ZCU208", "ALS_LLRF_LBL208"],
+        choices=["MIMO_ZCU208", "MIMO_ZCU216"],
     )
     parser.add_argument(
         "--log-level",

@@ -1,8 +1,8 @@
 """
-Check the IOC of llrf_mts_5g (python -m mimo_mts.ioc.core_iocs zcu208-5g, PV prefix ALS_LLRF_ZCU208) through Channel
-Access. Runs on any host that reaches the IOC; needs pyepics (a project dependency) and a cable from --dac to --adc
-(the ZCU208 is fully looped back, DAC n -> ADC n; the LBL208 has DAC6 -> ADC7). The on-board check without the IOC is
-test_llrf5g.py.
+Check the IOC of llrf_mts_5g (llrf-{zcu208,lbl208}-ioc, PV prefix ALS_LLRF_<BOARD>) through
+Channel Access. Runs on any host that reaches the IOC; needs pyepics (a project dependency) and a cable from --dac to
+--adc (the ZCU208 is fully looped back, DAC n -> ADC n; the LBL208 has DAC6 -> ADC7). The on-board check without the IOC
+is test_llrf5g.py.
 
 Checks: boot state (dac_src 0, drive off), the capture length (8192 rows, 16384 samples), the drive added through
 rf_control:dac_src to the chosen DAC only, a 30 us waveform from the wave_gen memory played on the trigger
@@ -11,6 +11,12 @@ restored at the end, with the drive off and the DAC waveform zero.
 
     EPICS_CA_AUTO_ADDR_LIST=NO EPICS_CA_NAME_SERVERS=localhost:5064 EPICS_CA_MAX_ARRAY_BYTES=10000000 \
         python3 mimo_mts/tests/test_ioc_llrf5g.py [--dac 6] [--adc 6] [--other-adc 0] [--prefix ALS_LLRF_ZCU208]
+
+The LBL208 IOC boots on the EVR trigger and with all front-end attenuators at 31.5 dB. Both can be changed for the test,
+and are put back at the end:
+
+    --prefix ALS_LLRF_LBL208 --dac 6 --adc 7 --trig-src Int \
+        --atten ADC7:att0=10,ADC7:att1=2,DAC6:att0=15
 """
 
 import argparse
@@ -91,10 +97,31 @@ def main():
     ap.add_argument("--adc", type=int, default=None, help="default: the same as --dac")
     ap.add_argument("--other-adc", type=int, default=0, help="an ADC without the loopback, for the isolation check")
     ap.add_argument("--prefix", default="ALS_LLRF_ZCU208")
+    ap.add_argument("--trig-src", default=None, help="trigger source during the test, e.g. Int without an EVR fiber")
+    ap.add_argument("--atten", default=None, help="LBL208 ffe:* attenuators in dB, e.g. ADC7:att0=10,DAC6:att0=15")
     args = ap.parse_args()
     if args.adc is None:
         args.adc = args.dac
     r = Rig(args.prefix, args.dac, args.adc)
+
+    # PVs changed for the test: (name, value during the test); their values now are put back at the end
+    setup: list[tuple[str, Any]] = [("rf_control:trig_src", args.trig_src)] if args.trig_src else []
+    for item in args.atten.split(",") if args.atten else []:
+        name, db = item.split("=")
+        setup.append((f"ffe:{name}", float(db)))
+    saved = [(name, r.get(name)) for name, _ in setup]
+    try:
+        for name, value in setup:
+            r.put(name, value)
+        run_checks(r, args)
+    finally:
+        for name, value in saved:
+            r.put(name, value)
+    bad = [n for n, ok in results if not ok]
+    print(f"\n{len(results) - len(bad)}/{len(results)} passed" + (f"; FAILED: {bad}" if bad else ""))
+
+
+def run_checks(r, args):
     src_bits = 1 << (2 * args.dac)
     zeros = np.zeros(8192 * ROW_SAMPLES, dtype=np.int16)
 
@@ -152,8 +179,6 @@ def main():
         r.put(f"DAC{args.dac}:IWF", zeros)
         r.put(f"DAC{args.dac}:QWF", zeros)
         r.put("DAC:apply", 1)
-    bad = [n for n, ok in results if not ok]
-    print(f"\n{len(results) - len(bad)}/{len(results)} passed" + (f"; FAILED: {bad}" if bad else ""))
 
 
 if __name__ == "__main__":

@@ -3,10 +3,9 @@ Generate the per-channel Phoebus pages opened from waveforms.bob (buttons in its
 
     dac_control.bob   per-DAC waveform length, mode, CW amplitude/phase and the common apply (per-DAC generator IOCs)
     rfdc_nco.bob      per-ADC and per-DAC NCO: RF frequency, phase, resulting NCO frequency and Nyquist zone
-    llrf_loop.bob     the uspas_llrf core (core_iocs.py IOCs, e.g. llrf_mts_5g): drives, DAC routing (dac_src),
+    llrf_loop.bob     the uspas_llrf core (ALS LLRF IOCs, llrf_mts_5g): drives, DAC routing (dac_src),
                       common CW apply and capture arm (sync_ctrl), trigger, permits, both loops
-    llrf_loop_axil.bob   amplitude and phase loops of axil_llrf (als_llrf_mts IOCs)
-    rf_control.bob    axil_rf_control (MIMO and als_llrf_mts IOCs): trigger source, DAC and pulse enable, pulse length
+    rf_control.bob    axil_rf_control (MIMO IOCs): trigger source, DAC and pulse enable, pulse length
     ffe.bob           LBL208 analog front end: power, attenuators per slice, INA239 sensors (frontend_ioc.py)
 
     python3 epics/gen_screens.py                  # 8 ADCs / 8 DACs (ZCU208, LBL208)
@@ -329,50 +328,6 @@ def rfdc_nco(n):
     return scr
 
 
-def llrf_loop_axil():
-    scr = Screen("LLRF loop (axil_llrf)", 900)
-    scr.title("$(P) LLRF amplitude and phase loops (axil_llrf)")
-    scr.label(
-        "als_llrf_mts (axil_llrf) rf_control registers (raw values: setpoints, gains and errors in DSP units); blue "
-        "fields are read back. The core's IOCs (llrf_mts_5g) use llrf_loop.bob.",
-        10, 45, 880, 25,
-    )  # fmt: skip
-    y = 80
-    # setpoint slider ranges as on the earlier waveforms.bob
-    loops = (("amp", "Amplitude loop", 0.0, 78000.0), ("phs", "Phase loop", -131072.0, 131071.0))
-    for loop, title, smin, smax in loops:
-        reg = f"$(P):rf_control:{loop}_loop"
-        scr.label(title, 10, y, 300, bold=True)
-        y += 35
-        scr.label("enable", 10, y, 90)
-        scr.bool_button(f"{reg}_enable", 100, y)
-        scr.led(f"{reg}_enable:RBV", 210, y)
-        scr.label("reset", 300, y, 60)
-        scr.bool_button(f"{reg}_reset", 360, y)
-        scr.led(f"{reg}_reset:RBV", 470, y)
-        y += 38
-        scr.label("setpoint", 10, y, 90)
-        scr.entry(f"{reg}_setpoint", 100, y, 110)
-        scr.update(f"{reg}_setpoint:RBV", 215, y, 110)
-        scr.slider(f"{reg}_setpoint", 340, y, 300, smin, smax)
-        y += 38
-        scr.label("kp", 10, y, 90)
-        scr.entry(f"{reg}_kp", 100, y, 110)
-        scr.update(f"{reg}_kp:RBV", 215, y, 110)
-        scr.label("ki", 340, y, 40)
-        scr.entry(f"{reg}_ki", 380, y, 110)
-        scr.update(f"{reg}_ki:RBV", 495, y, 110)
-        y += 38
-        scr.label("error", 10, y, 90)
-        scr.update(f"{reg}_err:RBV", 100, y, 110)
-        scr.label("measured", 340, y, 80)
-        scr.update(f"$(P):rf_control:{loop}_measured:RBV", 420, y, 110)
-        y += 55
-    scr.label("RF status", 10, y, 90)
-    scr.update("$(P):rf_control:rf_status:RBV", 100, y, 110)
-    return scr
-
-
 # wave_trig_sel of the core (uspas_llrf_core WaveTrigSel), in value order
 # Per-loop rows of llrf_loop(): (label, register with {n} for the loop, kind), kind: "w" entry and readback,
 # "b" boolean button and LED, "enum" drop-down of an enum PV (items from the PV) and readback, "r" readback only.
@@ -418,7 +373,7 @@ CORE_STATUS = [
 
 
 def llrf_loop(n_dacs):
-    """The uspas_llrf core (axil_llrf_core; core_iocs.py IOCs, e.g. llrf_mts_5g): drives, DAC routing, loops."""
+    """The uspas_llrf core (axil_llrf_core; ALS LLRF IOCs, llrf_mts_5g): drives, DAC routing, loops."""
     rc = "$(P):rf_control:"
     scr = Screen("LLRF core", 1260)
     scr.title("$(P) LLRF core: drives, DAC routing, trigger and loops")
@@ -526,12 +481,12 @@ def llrf_loop(n_dacs):
 
 
 def rf_control():
-    """axil_rf_control (mimo_mts* and als_llrf_mts IOCs; also inside axil_llrf): trigger source, enables, pulse."""
+    """axil_rf_control (mimo_mts* IOCs): trigger source, enables, pulse."""
     rc = "$(P):rf_control:"
     scr = Screen("RF control", 640)
     scr.title("$(P) RF control (axil_rf_control)")
     scr.label(
-        "MIMO and als_llrf_mts IOCs. The IOCs of the uspas_llrf core (llrf_mts_5g) have none of these: their trigger, "
+        "MIMO IOCs. The IOCs of the uspas_llrf core (llrf_mts_5g) have none of these: their trigger, "
         "drive enables and pulse are on llrf_loop.bob.",
         10, 45, 620, 40,
     )  # fmt: skip
@@ -650,7 +605,6 @@ def main():
         ("dac_control", dac_control(args.channels)),
         ("rfdc_nco", rfdc_nco(args.channels)),
         ("llrf_loop", llrf_loop(args.channels)),
-        ("llrf_loop_axil", llrf_loop_axil()),
         ("rf_control", rf_control()),
         ("ffe", ffe()),
     )

@@ -1,7 +1,7 @@
 """
-On-board check of the ZCU208 llrf_mts_5g overlay: the uspas_llrf core (decimation 10 at the 500 MHz fabric clock)
-with the per-DAC waveform generators and per-ADC captures of mimo_mts_5g. Needs a DAC-to-ADC loopback cable on each
-tested pair, and no IOC running (the test configures the core itself).
+On-board check of the llrf_mts_5g overlay (ZCU208, LBL208): the uspas_llrf core (decimation 10 at the 500 MHz fabric
+clock) with the per-DAC waveform generators and per-ADC captures of mimo_mts_5g. Needs a DAC-to-ADC loopback cable
+on each tested pair, and no IOC running (the test configures the core itself).
 
 1. Boot state: the core's registers at their boot values, dac_src 0 (no drive on any DAC), captures of 16384 samples.
 2. Drive routing: the core's drive 0 added to one DAC through dac_src appears on that DAC's ADC only, 400 ns long.
@@ -14,9 +14,14 @@ tested pair, and no IOC running (the test configures the core itself).
    - the same waveform on every DAC starts on the same sample of every ADC capture (spread <= --max-skew samples,
      where cable and converter differences count): wave_gens and captures start on the one trigger.
 
-    sudo -E python3 mimo_mts/tests/test_llrf5g.py [--pairs 0:0,1:1,...] [--config LLRF_5G_ZCU208] [--no-sync]
+    sudo -E python3 mimo_mts/tests/test_llrf5g.py [--pairs 0:0,1:1,...] [--config ALS_LLRF_ZCU208] [--no-sync]
 
-The ZCU208 test setup is fully looped back (DAC n -> ADC n, the default). Stop the IOC first. Registers, waveforms
+The ZCU208 test setup is fully looped back (DAC n -> ADC n, the default). The LBL208 has DAC6 -> ADC7, and its
+front-end attenuators, ADC and DAC, are at 31.5 dB after the overlay load. Set those of ADC7 (4:0, 4:1) and DAC6 (0:1):
+
+    --config ALS_LLRF_LBL208 --pairs 6:7 --atten 4:0=10,4:1=2,0:1=15
+
+Stop the IOC first. Registers, waveforms
 and the capture mode are restored at the end, also after a failure.
 """
 
@@ -228,7 +233,7 @@ class Llrf5gCheck:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", default="LLRF_5G_ZCU208", help="overlay configuration (mimo_mts/config.py)")
+    parser.add_argument("--config", default="ALS_LLRF_ZCU208", help="overlay configuration (mimo_mts/config.py)")
     parser.add_argument(
         "--pairs", default=None, help="cabled loopback paths DAC:ADC, e.g. 6:7 (default DAC n -> ADC n)"
     )
@@ -237,12 +242,22 @@ def main():
     parser.add_argument(
         "--max-skew", type=int, default=2, help="largest spread of the waveform edge across ADCs, samples"
     )
+    parser.add_argument(
+        "--atten",
+        default=None,
+        help="LBL208 front-end attenuators slice:index=dB, e.g. 4:0=10,4:1=2,0:1=15 (others stay at 31.5 dB)",
+    )
     args = parser.parse_args()
 
     ol = MimoMtsOverlay(config=args.config, download=True)
     assert getattr(ol, "wave_gens", None) and hasattr(ol.rf_control, "pulse_capture_arm"), (
         "this overlay is not llrf_mts_5g (needs the core with sync_ctrl and per-DAC waveform generators)"
     )
+    for item in args.atten.split(",") if args.atten else []:
+        key, db = item.split("=")
+        s_id, k = (int(v) for v in key.split(":"))
+        ol.ffe.slices[s_id].attenuators[k].set_db(float(db))
+        print(f"front-end slice {s_id} attenuator {k} set to {float(db)} dB")
     if args.pairs:
         pairs = [tuple(int(v) for v in p.split(":")) for p in args.pairs.split(",")]
     else:

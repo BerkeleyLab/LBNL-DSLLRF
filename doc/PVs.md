@@ -24,18 +24,40 @@ the IOC's default). Set bit 0 (the "DAC Enable" button) to drive the DACs. The w
 DAC outputs, the IOC starts with zeros instead. Bit 3 of `dac_enable` arms all one-shot captures at once (used by the
 IOC; not for operators).
 
+The ALS LLRF IOCs (`llrf_mts_5g`) have no `dac_enable`: their drives are off at boot until
+`rf_control:soft_drive0_enable` (or `soft_drive1_enable`) is set, which also gates the waveforms, and no DAC carries a
+drive until `rf_control:DAC{n}:src` chooses one.
+
 ## Trigger
 
 `trigger:rate_hz` sets the internal trigger rate in Hz (`:RBV` the rate in effect); it writes
 `rf_control:trig_period`, in cycles of the 250 MHz DSP clock, and 0 turns the internal trigger off. The trigger
-source is `rf_control:trig_sel` (internal, EVR or external).
+source is `rf_control:trig_sel` (internal, EVR or external). On the ALS LLRF IOCs the rate is
+`rf_control:int_trigger_period` and the source `rf_control:trig_src`; the LBL208 one boots on the EVR.
 
 ## RF control
 
-One PV per register of `axil_rf_control` / `axil_llrf` (`designs/ip/rtl/axil_rf_control.json`): trigger source,
-period, delay and divider, pulse length, DAC/pulse enable, and the amplitude and phase loop settings. Values are the raw
-register values (clock cycles of the DSP clock, loop gains and setpoints in DSP units). Read-only registers (status and
-loop monitors) have only the `:RBV` PV.
+One PV per register: on the MIMO IOCs those of `axil_rf_control` (`designs/ip/rtl/axil_rf_control.json`: trigger source,
+period, delay and divider, pulse length, DAC/pulse enable), on the ALS LLRF IOCs those of the uspas_llrf core
+(`designs/ip/rtl/axil_llrf_core.json`). Values are the raw register values (clock cycles of the DSP clock, loop gains
+and setpoints in DSP units). Read-only registers (status and loop monitors) have only the `:RBV` PV.
+
+The ALS LLRF IOCs also have the operator PVs `rf_control:loop{0,1}:*` in ADC or DAC counts, degrees and ns, and the
+choices `rf_control:trig_src`, `loop{0,1}:adc_chan` and `DAC{n}:src`. `loopN:amp:adc` (closed-loop target) and
+`loopN:amp:dac` (open-loop drive) write the same register: use the one of the loop's state.
+
+Each loop's tables are waveform PVs, with one element per table entry and entry 0 at the start of the drive pulse. An
+entry lasts 4 ns × 2^`loopN_pulse_res_shift`; `loopN:ff:TWF` and `loopN:mod:TWF` are the time axes. A shorter array is
+padded with zeros, and `:RBV` is the table read back after a write of the PV.
+
+- `loopN:ff:amp:dac` (DAC counts) and `loopN:ff:phs` (degrees), 4096 entries: feed-forward, added to the drive in open
+  and closed loop. There is no enable bit: write zeros to turn it off.
+- `loopN:mod:amp:adc` (ADC counts, as `loopN:amp:adc`) and `loopN:mod:phs` (degrees), 16384 entries: added to the
+  setpoints up to entry `loopN_mod_len`, while `loopN_amp_mod_enable` or `loopN_phs_mod_enable` is 1.
+
+The tables do not follow the setpoints. In a pulsed closed loop, a modulation of −`loopN:amp:adc` over the loop latency
+(`loopN_mod_len` = 114 on the ZCU208 loopback) keeps the amplitude PI from integrating before the field arrives; write
+it again after each change of the setpoint.
 
 ## RFDC mixers
 
@@ -77,7 +99,8 @@ On every IOC whose overlay has the RF Data Converter; background in `mimo_mts/dr
 - `adc_cal:freeze` (all ADCs) or `adc_cal:ADC{n}:freeze` (one ADC): 1 freezes, 0 resumes GCB/TSCB background
   calibration; `adc_cal:ADC{n}:frozen:RBV` is the status reported by the RFDC.
 - `adc_cal:save` / `adc_cal:restore`: write 1 to save all coefficients to `adc_cal:file`, or to restore GCB/TSCB from
-  it and freeze. One file per board (default `/etc/mimo_mts/adc_cal.json`, set `MIMO_MTS_ADC_CAL_FILE` to change).
+  it and freeze. One file per board and sampling rate: `/etc/mimo_mts/adc_cal.json`, or the `adc_cal_file` of the overlay
+  configuration (`/boot/adc_cal_5g.json` for `llrf_mts_5g`); `MIMO_MTS_ADC_CAL_FILE` overrides both.
 - `adc_cal:release_override`: write 1 to hand all calibration blocks back to the calibration engine.
 - `adc_cal:status`: result of the last action.
 
@@ -103,8 +126,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 
 | IOC class | Entry point | Overlay | Prefix `$P` | ADCs / DACs | Records |
 |---|---|---|---|---|---|
-| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 291 |
-| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 440 |
+| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 608 |
+| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 757 |
 | `MimoZCU208` | `mimo-zcu208-ioc` | `MIMO_ZCU208` | `MIMO_ZCU208` | 8 / 8 | 291 |
 | `Mimo5GZCU208` | `mimo-5g-zcu208-ioc` | `MIMO_5G_ZCU208` | `MIMO_5G_ZCU208` | 8 / 8 | 373 |
 | `Mimo5GLBL208` | `mimo-5g-lbl208-ioc` | `MIMO_5G_LBL208` | `MIMO_5G_LBL208` | 8 / 8 | 501 |
@@ -120,19 +143,19 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `DAC:IWF` | waveform | DAC waveform I, all DACs | cnt | all |
 | `DAC:QWF` | waveform | DAC waveform Q, all DACs | cnt | all |
 | `DAC:TWF` | waveform | Time axis of the DAC waveform | ns | all |
-| `DAC:apply` | bo | Apply staged DAC modes / CW, all DACs |  | `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC:apply` | bo | Apply staged DAC modes / CW, all DACs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
 | `DAC:fill_ones` | bo | Fill all DAC waveforms: 0 zeros, 1 ones |  | all |
-| `DAC:wave_length` | ao | All DACs waveform length, 0 = whole | ns | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:AWF` | waveform | DAC{n} waveform amplitude | cnt | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:IWF` | waveform | DAC{n} waveform I | cnt | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:PWF` | waveform | DAC{n} waveform phase | deg | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:QWF` | waveform | DAC{n} waveform Q | cnt | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:cw:amp` | ao | DAC{n} CW amplitude (fraction of FS) |  | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:cw:phase` | ao | DAC{n} CW phase | deg | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:mode` | mbbo | DAC{n} mode (active on DAC:apply) |  | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:mode:RBV` | mbbi | DAC{n} active mode |  | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:wave_length` | ao | DAC{n} waveform length, 0 = whole | ns | `Mimo5GZCU208`, `Mimo5GLBL208` |
-| `DAC{n}:wave_length:RBV` | ai | DAC{n} waveform length applied | ns | `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC:wave_length` | ao | All DACs waveform length, 0 = whole | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:AWF` | waveform | DAC{n} waveform amplitude | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:IWF` | waveform | DAC{n} waveform I | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:PWF` | waveform | DAC{n} waveform phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:QWF` | waveform | DAC{n} waveform Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:cw:amp` | ao | DAC{n} CW amplitude (fraction of FS) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:cw:phase` | ao | DAC{n} CW phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:mode` | mbbo | DAC{n} mode (active on DAC:apply) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:mode:RBV` | mbbi | DAC{n} active mode |  | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:wave_length` | ao | DAC{n} waveform length, 0 = whole | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
+| `DAC{n}:wave_length:RBV` | ai | DAC{n} waveform length applied | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208`, `Mimo5GZCU208`, `Mimo5GLBL208` |
 
 ### ADC waveforms and time axes
 
@@ -144,6 +167,10 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `DSP:ADC{n}:AWF` | waveform | ADC{n} amplitude, decimated | cnt | all |
 | `DSP:ADC{n}:PWF` | waveform | ADC{n} phase, decimated | deg | all |
 | `DSP:TWF` | waveform | Time axis of the DSP waveforms | ns | all |
+| `rf_control:loop0:ff:TWF` | waveform | Loop 0 feed-forward time axis | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:mod:TWF` | waveform | Loop 0 modulation time axis | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:ff:TWF` | waveform | Loop 1 feed-forward time axis | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:mod:TWF` | waveform | Loop 1 modulation time axis | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 
 ### Pulse statistics
 
@@ -163,47 +190,301 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `trigger:rate_hz` | ao | Internal trigger rate, 0 = off | Hz | all |
 | `trigger:rate_hz:RBV` | ai | Internal trigger rate | Hz | all |
 
-### RF control (`axil_rf_control` registers)
+### RF control (`axil_rf_control` registers; `AlsLlrf*`: `axil_llrf_core`)
 
 | PV | Type | Description | Units | IOCs |
 |---|---|---|---|---|
-| `rf_control:amp_loop_enable` | longout | Amplitude loop enable |  | all |
-| `rf_control:amp_loop_enable:RBV` | longin | Amplitude loop enable |  | all |
-| `rf_control:amp_loop_err:RBV` | longin | Amplitude loop error |  | all |
-| `rf_control:amp_loop_ki` | longout | Amplitude loop integral gain |  | all |
-| `rf_control:amp_loop_ki:RBV` | longin | Amplitude loop integral gain |  | all |
-| `rf_control:amp_loop_kp` | longout | Amplitude loop proportional gain |  | all |
-| `rf_control:amp_loop_kp:RBV` | longin | Amplitude loop proportional gain |  | all |
-| `rf_control:amp_loop_reset` | longout | Amplitude loop reset |  | all |
-| `rf_control:amp_loop_reset:RBV` | longin | Amplitude loop reset |  | all |
-| `rf_control:amp_loop_setpoint` | longout | Amplitude loop setpoint |  | all |
-| `rf_control:amp_loop_setpoint:RBV` | longin | Amplitude loop setpoint |  | all |
-| `rf_control:amp_measured:RBV` | longin | Amplitude monitor |  | all |
-| `rf_control:dac_enable` | longout | b0 DAC, b1 pulse, b2 apply, b3 arm |  | all |
-| `rf_control:dac_enable:RBV` | longin | b0 DAC, b1 pulse, b2 apply, b3 arm |  | all |
-| `rf_control:phs_loop_enable` | longout | Phase loop enable |  | all |
-| `rf_control:phs_loop_enable:RBV` | longin | Phase loop enable |  | all |
-| `rf_control:phs_loop_err:RBV` | longin | Phase loop error |  | all |
-| `rf_control:phs_loop_ki` | longout | Phase loop integral gain |  | all |
-| `rf_control:phs_loop_ki:RBV` | longin | Phase loop integral gain |  | all |
-| `rf_control:phs_loop_kp` | longout | Phase loop proportional gain |  | all |
-| `rf_control:phs_loop_kp:RBV` | longin | Phase loop proportional gain |  | all |
-| `rf_control:phs_loop_reset` | longout | Phase loop reset |  | all |
-| `rf_control:phs_loop_reset:RBV` | longin | Phase loop reset |  | all |
-| `rf_control:phs_loop_setpoint` | longout | Phase loop setpoint |  | all |
-| `rf_control:phs_loop_setpoint:RBV` | longin | Phase loop setpoint |  | all |
-| `rf_control:phs_measured:RBV` | longin | Phase monitor |  | all |
-| `rf_control:pulse_length` | longout | Pulse length in clock cycles |  | all |
-| `rf_control:pulse_length:RBV` | longin | Pulse length in clock cycles |  | all |
-| `rf_control:rf_status:RBV` | longin | Status register (bit 0 RF permit) |  | all |
-| `rf_control:trig_delay` | longout | Trigger delay in clock cycles |  | all |
-| `rf_control:trig_delay:RBV` | longin | Trigger delay in clock cycles |  | all |
-| `rf_control:trig_divide` | longout | Trigger divider: use every n-th trigger |  | all |
-| `rf_control:trig_divide:RBV` | longin | Trigger divider: use every n-th trigger |  | all |
-| `rf_control:trig_period` | longout | Internal trigger period, cycles; 0 = off |  | all |
-| `rf_control:trig_period:RBV` | longin | Internal trigger period, cycles; 0 = off |  | all |
-| `rf_control:trig_sel` | longout | Trigger: 0 internal, 1 EVR, 2 external |  | all |
-| `rf_control:trig_sel:RBV` | longin | Trigger: 0 internal, 1 EVR, 2 external |  | all |
+| `rf_control:DAC{n}:src` | mbbo | DAC{n}: drive added to its waveform |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:DAC{n}:src:RBV` | mbbi | DAC{n}: drive added (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:amp_loop_enable` | longout | Amplitude loop enable |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_enable:RBV` | longin | Amplitude loop enable |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_err:RBV` | longin | Amplitude loop error |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_ki` | longout | Amplitude loop integral gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_ki:RBV` | longin | Amplitude loop integral gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_kp` | longout | Amplitude loop proportional gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_kp:RBV` | longin | Amplitude loop proportional gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_reset` | longout | Amplitude loop reset |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_reset:RBV` | longin | Amplitude loop reset |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_setpoint` | longout | Amplitude loop setpoint |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_loop_setpoint:RBV` | longin | Amplitude loop setpoint |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:amp_measured:RBV` | longin | Amplitude monitor |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:arc_permit_latch:RBV` | longin | arc_permit_latch |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_permit_mask` | longout | arc_permit_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_permit_mask:RBV` | longin | arc_permit_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_permit_raw:RBV` | longin | arc_permit_raw |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_permit_sum:RBV` | longin | arc_permit_sum |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_reset_arc_dev` | longout | arc_reset_arc_dev |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_reset_arc_dev:RBV` | longin | arc_reset_arc_dev |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_reset_latch` | longout | arc_reset_latch |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_reset_latch:RBV` | longin | arc_reset_latch |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_test_mask` | longout | arc_test_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_test_mask:RBV` | longin | arc_test_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_test_stb` | longout | arc_test_stb |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_test_stb:RBV` | longin | arc_test_stb |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:arc_testing:RBV` | longin | arc_testing |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:buf_delay` | longout | dsp clocks from wave_trig to the signal  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:buf_delay:RBV` | longin | dsp clocks from wave_trig to the signal  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cbuf_post_delay` | longout | cbuf_post_delay |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cbuf_post_delay:RBV` | longin | cbuf_post_delay |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:chan_keep` | longout | chan_keep |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:chan_keep:RBV` | longin | chan_keep |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cic_base_period` | longout | cic_base_period |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cic_base_period:RBV` | longin | cic_base_period |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cic_wave_shift` | longout | cic_wave_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:cic_wave_shift:RBV` | longin | cic_wave_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:circle_buf_flip` | longout | circle_buf_flip |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:circle_buf_flip:RBV` | longin | circle_buf_flip |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dac_enable` | longout | b0 DAC, b1 pulse, b2 apply, b3 arm |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:dac_enable:RBV` | longin | b0 DAC, b1 pulse, b2 apply, b3 arm |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:dac_src` | longout | per DAC, 2 bits: the drive added to its  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dac_src:RBV` | longin | per DAC, 2 bits: the drive added to its  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drive_permit_in:RBV` | longin | drive_permit_in |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drive_permit_out:RBV` | longin | drive_permit_out |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv0_enable_out:RBV` | longin | drv0_enable_out |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv0_pulse_mode` | longout | drv0_pulse_mode |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv0_pulse_mode:RBV` | longin | drv0_pulse_mode |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv1_enable_out:RBV` | longin | drv1_enable_out |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv1_pulse_mode` | longout | drv1_pulse_mode |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:drv1_pulse_mode:RBV` | longin | drv1_pulse_mode |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_reset` | longout | dsp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_reset:RBV` | longin | dsp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_slow_cbuf_count:RBV` | longin | dsp_slow_cbuf_count |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_slow_cbuf_stat1:RBV` | longin | dsp_slow_cbuf_stat1 |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_slow_cbuf_stat2:RBV` | longin | dsp_slow_cbuf_stat2 |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_slow_tag:RBV` | longin | dsp_slow_tag |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_slow_tag_old:RBV` | longin | dsp_slow_tag_old |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_tag` | longout | dsp_tag |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:dsp_tag:RBV` | longin | dsp_tag |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:evr_live_ts_hi:RBV` | longin | evr_live_ts_hi |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:evr_live_ts_lo:RBV` | longin | evr_live_ts_lo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:ext_permit_bypass` | longout | ext_permit_bypass |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:ext_permit_bypass:RBV` | longin | ext_permit_bypass |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:fast_permit_out:RBV` | longin | fast_permit_out |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:ff_length` | longout | rows the feed-forward table plays after  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:ff_length:RBV` | longin | rows the feed-forward table plays after  |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:hpa_permit_out:RBV` | longin | hpa_permit_out |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_permit_mask` | longout | inlk_permit_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_permit_mask:RBV` | longin | inlk_permit_mask |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_reset_inlk` | longout | inlk_reset_inlk |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_reset_inlk:RBV` | longin | inlk_reset_inlk |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_wave_shift` | longout | inlk_wave_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:inlk_wave_shift:RBV` | longin | inlk_wave_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:int_trigger_period` | longout | int_trigger_period |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:int_trigger_period:RBV` | longin | int_trigger_period |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:llrf_circle_ready:RBV` | longin | llrf_circle_ready |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:adc_chan` | mbbo | Loop 0 measured ADC |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:adc_chan:RBV` | mbbi | Loop 0 measured ADC (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:adc` | ao | Loop 0 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:adc:RBV` | ai | Loop 0 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:dac` | ao | Loop 0 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:dac:RBV` | ai | Loop 0 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp_err:RBV` | ai | Loop 0 amp error, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:ff:amp:dac` | waveform | Loop 0 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:ff:amp:dac:RBV` | waveform | Loop 0 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:ff:phs` | waveform | Loop 0 feed-forward phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:ff:phs:RBV` | waveform | Loop 0 feed-forward phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:max_amp:dac` | ao | Loop 0 drive amp limit, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:max_amp:dac:RBV` | ai | Loop 0 drive amp limit, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:mod:amp:adc` | waveform | Loop 0 amp setpoint modulation, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:mod:amp:adc:RBV` | waveform | Loop 0 amp setpoint modulation, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:mod:phs` | waveform | Loop 0 phase setpoint modulation | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:mod:phs:RBV` | waveform | Loop 0 phase setpoint modulation | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:phs` | ao | Loop 0 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:phs:RBV` | ai | Loop 0 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:phs_err:RBV` | ai | Loop 0 phase error | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pulse_len` | ao | Loop 0 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pulse_len:RBV` | ai | Loop 0 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pulse_start` | ao | Loop 0 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pulse_start:RBV` | ai | Loop 0 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Ki_amp` | longout | loop0_Ki_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Ki_amp:RBV` | longin | loop0_Ki_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Ki_phs` | longout | loop0_Ki_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Ki_phs:RBV` | longin | loop0_Ki_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Kp_amp` | longout | loop0_Kp_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Kp_amp:RBV` | longin | loop0_Kp_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Kp_phs` | longout | loop0_Kp_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_Kp_phs:RBV` | longin | loop0_Kp_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_adc_chan` | longout | loop0_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_adc_chan:RBV` | longin | loop0_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_enable` | longout | loop0_amp_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_enable:RBV` | longin | loop0_amp_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_err:RBV` | longin | loop0_amp_err |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_mod_enable` | longout | loop0_amp_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_mod_enable:RBV` | longin | loop0_amp_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_reset` | longout | loop0_amp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_reset:RBV` | longin | loop0_amp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_setpoint` | longout | loop0_amp_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_setpoint:RBV` | longin | loop0_amp_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_setpoint_mod:RBV` | longin | loop0_amp_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_sin_enable` | longout | loop0_amp_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_amp_sin_enable:RBV` | longin | loop0_amp_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_max_amp_setpoint` | longout | amplitude drive limit (+-), open and clo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_max_amp_setpoint:RBV` | longin | amplitude drive limit (+-), open and clo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_mod_len` | longout | modulation table entries used |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_mod_len:RBV` | longin | modulation table entries used |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_enable` | longout | loop0_phs_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_enable:RBV` | longin | loop0_phs_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_err:RBV` | longin | loop0_phs_err |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_mod_enable` | longout | loop0_phs_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_mod_enable:RBV` | longin | loop0_phs_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_reset` | longout | loop0_phs_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_reset:RBV` | longin | loop0_phs_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_setpoint` | longout | loop0_phs_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_setpoint:RBV` | longin | loop0_phs_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_setpoint_mod:RBV` | longin | loop0_phs_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_sin_enable` | longout | loop0_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_phs_sin_enable:RBV` | longin | loop0_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_high_len` | longout | loop0_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_high_len:RBV` | longin | loop0_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_res_shift` | longout | loop0_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_res_shift:RBV` | longin | loop0_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_start` | longout | loop0_pulse_start |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pulse_start:RBV` | longin | loop0_pulse_start |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_amplitude` | longout | loop0_sin_amplitude |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_amplitude:RBV` | longin | loop0_sin_amplitude |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_modulo` | longout | loop0_sin_modulo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_modulo:RBV` | longin | loop0_sin_modulo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_phase_step_h` | longout | loop0_sin_phase_step_h |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_phase_step_h:RBV` | longin | loop0_sin_phase_step_h |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_phase_step_l` | longout | loop0_sin_phase_step_l |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_sin_phase_step_l:RBV` | longin | loop0_sin_phase_step_l |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:adc_chan` | mbbo | Loop 1 measured ADC |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:adc_chan:RBV` | mbbi | Loop 1 measured ADC (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:adc` | ao | Loop 1 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:adc:RBV` | ai | Loop 1 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:dac` | ao | Loop 1 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:dac:RBV` | ai | Loop 1 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp_err:RBV` | ai | Loop 1 amp error, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:ff:amp:dac` | waveform | Loop 1 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:ff:amp:dac:RBV` | waveform | Loop 1 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:ff:phs` | waveform | Loop 1 feed-forward phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:ff:phs:RBV` | waveform | Loop 1 feed-forward phase | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:max_amp:dac` | ao | Loop 1 drive amp limit, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:max_amp:dac:RBV` | ai | Loop 1 drive amp limit, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:mod:amp:adc` | waveform | Loop 1 amp setpoint modulation, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:mod:amp:adc:RBV` | waveform | Loop 1 amp setpoint modulation, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:mod:phs` | waveform | Loop 1 phase setpoint modulation | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:mod:phs:RBV` | waveform | Loop 1 phase setpoint modulation | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:phs` | ao | Loop 1 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:phs:RBV` | ai | Loop 1 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:phs_err:RBV` | ai | Loop 1 phase error | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pulse_len` | ao | Loop 1 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pulse_len:RBV` | ai | Loop 1 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pulse_start` | ao | Loop 1 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pulse_start:RBV` | ai | Loop 1 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Ki_amp` | longout | loop1_Ki_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Ki_amp:RBV` | longin | loop1_Ki_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Ki_phs` | longout | loop1_Ki_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Ki_phs:RBV` | longin | loop1_Ki_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Kp_amp` | longout | loop1_Kp_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Kp_amp:RBV` | longin | loop1_Kp_amp |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Kp_phs` | longout | loop1_Kp_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_Kp_phs:RBV` | longin | loop1_Kp_phs |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_adc_chan` | longout | loop1_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_adc_chan:RBV` | longin | loop1_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_enable` | longout | loop1_amp_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_enable:RBV` | longin | loop1_amp_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_err:RBV` | longin | loop1_amp_err |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_mod_enable` | longout | loop1_amp_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_mod_enable:RBV` | longin | loop1_amp_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_reset` | longout | loop1_amp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_reset:RBV` | longin | loop1_amp_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_setpoint` | longout | loop1_amp_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_setpoint:RBV` | longin | loop1_amp_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_setpoint_mod:RBV` | longin | loop1_amp_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_sin_enable` | longout | loop1_amp_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_amp_sin_enable:RBV` | longin | loop1_amp_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_max_amp_setpoint` | longout | amplitude drive limit (+-), open and clo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_max_amp_setpoint:RBV` | longin | amplitude drive limit (+-), open and clo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_mod_len` | longout | modulation table entries used |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_mod_len:RBV` | longin | modulation table entries used |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_enable` | longout | loop1_phs_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_enable:RBV` | longin | loop1_phs_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_err:RBV` | longin | loop1_phs_err |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_mod_enable` | longout | loop1_phs_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_mod_enable:RBV` | longin | loop1_phs_mod_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_reset` | longout | loop1_phs_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_reset:RBV` | longin | loop1_phs_reset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_setpoint` | longout | loop1_phs_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_setpoint:RBV` | longin | loop1_phs_setpoint |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_setpoint_mod:RBV` | longin | loop1_phs_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_sin_enable` | longout | loop1_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_phs_sin_enable:RBV` | longin | loop1_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_high_len` | longout | loop1_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_high_len:RBV` | longin | loop1_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_res_shift` | longout | loop1_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_res_shift:RBV` | longin | loop1_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_start` | longout | loop1_pulse_start |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pulse_start:RBV` | longin | loop1_pulse_start |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_amplitude` | longout | loop1_sin_amplitude |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_amplitude:RBV` | longin | loop1_sin_amplitude |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_modulo` | longout | loop1_sin_modulo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_modulo:RBV` | longin | loop1_sin_modulo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_phase_step_h` | longout | loop1_sin_phase_step_h |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_phase_step_h:RBV` | longin | loop1_sin_phase_step_h |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_phase_step_l` | longout | loop1_sin_phase_step_l |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_sin_phase_step_l:RBV` | longin | loop1_sin_phase_step_l |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:phs_loop_enable` | longout | Phase loop enable |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_enable:RBV` | longin | Phase loop enable |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_err:RBV` | longin | Phase loop error |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_ki` | longout | Phase loop integral gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_ki:RBV` | longin | Phase loop integral gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_kp` | longout | Phase loop proportional gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_kp:RBV` | longin | Phase loop proportional gain |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_reset` | longout | Phase loop reset |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_reset:RBV` | longin | Phase loop reset |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_setpoint` | longout | Phase loop setpoint |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_loop_setpoint:RBV` | longin | Phase loop setpoint |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:phs_measured:RBV` | longin | Phase monitor |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:prl_adc_chan` | longout | prl_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:prl_adc_chan:RBV` | longin | prl_adc_chan |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:pulse_length` | longout | Pulse length in clock cycles |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:pulse_length:RBV` | longin | Pulse length in clock cycles |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:rf_pwr_first_fault_status:RBV` | longin | rf_pwr_first_fault_status |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_pwr_hi:RBV` | longin | rf_pwr_hi |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_pwr_latch:RBV` | longin | rf_pwr_latch |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_pwr_lo:RBV` | longin | rf_pwr_lo |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_pwr_permit_sum:RBV` | longin | rf_pwr_permit_sum |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_pwr_status:RBV` | longin | rf_pwr_status |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rf_status:RBV` | longin | Status register (bit 0 RF permit) |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:rx_phase_offset` | longout | rx_phase_offset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:rx_phase_offset:RBV` | longin | rx_phase_offset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sig_buf_count:RBV` | longin | sig_buf_count |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sig_buf_flip` | longout | sig_buf_flip |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sig_buf_flip:RBV` | longin | sig_buf_flip |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sig_iq_buf_ready:RBV` | longin | sig_iq_buf_ready |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:slow_permit_in:RBV` | longin | slow_permit_in |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:slow_snap_cic` | longout | slow_snap_cic |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:slow_snap_cic:RBV` | longin | slow_snap_cic |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_drive0_enable` | longout | soft_drive0_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_drive0_enable:RBV` | longin | soft_drive0_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_drive1_enable` | longout | soft_drive1_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_drive1_enable:RBV` | longin | soft_drive1_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_trigger` | longout | soft_trigger |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:soft_trigger:RBV` | longin | soft_trigger |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sync_ctrl` | longout | bit 2: cw_apply, bit 3: capture_arm; a 0 |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:sync_ctrl:RBV` | longin | bit 2: cw_apply, bit 3: capture_arm; a 0 |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:system_bist_pass` | longout | system_bist_pass |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:system_bist_pass:RBV` | longin | system_bist_pass |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:trig_count:RBV` | longin | trig_count |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:trig_delay` | longout | Trigger delay in clock cycles |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_delay:RBV` | longin | Trigger delay in clock cycles |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_divide` | longout | Trigger divider: use every n-th trigger |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_divide:RBV` | longin | Trigger divider: use every n-th trigger |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_period` | longout | Internal trigger period, cycles; 0 = off |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_period:RBV` | longin | Internal trigger period, cycles; 0 = off |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_sel` | longout | Trigger: 0 internal, 1 EVR, 2 external |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_sel:RBV` | longin | Trigger: 0 internal, 1 EVR, 2 external |  | `MimoZCU208`, `Mimo5GZCU208`, `Mimo5GLBL208`, `MimoLBL208`, `MimoZCU216` |
+| `rf_control:trig_src` | mbbo | Trigger source |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:trig_src:RBV` | mbbi | Trigger source (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:trigger_delay` | longout | trigger_delay |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:trigger_delay:RBV` | longin | trigger_delay |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:tx_phase_offset` | longout | tx_phase_offset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:tx_phase_offset:RBV` | longin | tx_phase_offset |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:wave_samp_per` | longout | wave_samp_per |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:wave_samp_per:RBV` | longin | wave_samp_per |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:wave_trig_sel` | longout | wave_trig_sel |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:wave_trig_sel:RBV` | longin | wave_trig_sel |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 
 ### RFDC mixers
 
