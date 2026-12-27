@@ -31,7 +31,7 @@ license-files = ["LICEN[CS]E*"]
 [project.optional-dependencies]
 # Development (not on the board): pip install -e ".[dev]"
 dev = [
-    "cocotb==2.0.1",
+    "cocotb==2.1.0",
     "cocotbext-axi>=0.1.28",
     "ruff==0.17",
     "pre-commit==4.6",

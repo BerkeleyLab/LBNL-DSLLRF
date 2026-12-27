@@ -33,17 +33,12 @@ and 5 both change the Vivado flow; doing the tool upgrade first avoids building 
 
 ## 1. Upgrade cocotb to 2.1
 
-**State.** `pyproject.toml` pins `cocotb==2.0.1` and `cocotbext-axi>=0.1.28`; the testbenches in `designs/ip/tb/` run
-with Verilator (`cocotb_inc.mk`) locally and in the `rtl_test` CI job. The latest cocotb release is 2.1.0.
+**State (2026-12-23).** `pyproject.toml` pins `cocotb==2.1.0`. All testbenches in `designs/ip/tb/` and
+`designs/ip/axil_llrf_core` pass locally with Verilator 5.052; the testbenches needed no change. cocotb 2.1 reports a
+test that fails to initialize as `<error>`, which `check_results.py` now checks too.
 
-**Steps.**
-- Bump the pin to `cocotb==2.1.0` (and check `cocotbext-axi` compatibility), run `make` in `designs/ip/tb`.
-- Read the 2.1 release notes for deprecations that apply here (`cocotb.handle` value assignment, `Immediate`,
-  `ClockCycles`, makefile variables in `cocotb_inc.mk`, `COCOTB_RESOLVE_X`).
-- Check the Verilator version in the CI image (`xilinx_env_trixie_custom_verilator`) against cocotb 2.1's supported
-  range; locally Verilator 5.052 is used.
-
-**Done when** all 9 testbenches pass locally and in CI with no deprecation warnings.
+**Remaining.** The deprecation warnings left all come from `cocotbext-axi` 0.1.28, the latest release (`task.kill()`,
+`setimmediatevalue()`, `.data`); update it when a release fixes them.
 
 ## 2. 5 GSPS with a waveform generator per DAC channel
 
