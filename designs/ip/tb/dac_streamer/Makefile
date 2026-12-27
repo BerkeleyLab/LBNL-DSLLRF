@@ -26,7 +26,7 @@ compile: $(SRC)
 	$(IVERILOG) $(IVERILOG_FLAGS) -o $(VVP_FILE) $(SRC)
 
 # Run the simulation
-run: $(VVP_FILE)
+run: compile
 	$(VVP) -N $(VVP_FILE)
 
 # View the waveform (assumes GTKWave is installed)
