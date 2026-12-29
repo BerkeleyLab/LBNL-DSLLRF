@@ -12,7 +12,7 @@ runs.
 ## Run
 
 ```bash
-pip install uspas-llrf-core==0.1.1
+pip install uspas-llrf-core==0.2.1
 uspas-llrf-core config --bedrock-check bedrock   # this repository's bedrock matches the core's
 make                                             # generates ip/, then runs the tests (Verilator)
 ```

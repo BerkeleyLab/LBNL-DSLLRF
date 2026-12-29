@@ -26,7 +26,7 @@ first steps and open questions. Update this file as items progress; repository c
 Next in line: the ADC calibration reruns (9) on both boards, now including 5 GSPS, after finding the cause of the LBL208
 `test_ioc_dac.py` failures (item 8, open); the front-end map of the other channels (15, step 3) follows the loopback
 cable. Item 3: `llrf_mts_5g` stage 1 runs on the ZCU208 and the LBL208 and closes the loops (CW on the ZCU208, pulsed on
-both); the `ALS_LLRF_*` configs use it; next the loop margins with core 0.2.0, then decimation 20. The 5 GSPS spur measurements of
+both); the `ALS_LLRF_*` configs use it; next the PI hold test on the LBL208 and the loop margins, then decimation 20. The 5 GSPS spur measurements of
 item 9 decide how the ALS LLRF application moves to 5 GSPS (16, the route the calibration findings recommend). Items 4
 and 5 both change the Vivado flow; doing the tool upgrade first avoids building the DFX flow twice. Items 2, 3, 5 and
 16 add PVs: regenerate `PVs.md` with them.
@@ -158,8 +158,14 @@ unfiltered loopback (#19); it is not seen on the LBL208, whose front end has a 3
 with timing met and tested on DAC6 -> ADC7 (`test_llrf5g.py`, `test_ioc_llrf5g.py`, 10/10 each). The feed-forward and
 setpoint modulation tables, now with PVs (`loopN:ff:*`, `loopN:mod:*`), work in open and closed loop on both boards
 (#19, `test_ioc_ff.py`): with the setpoint held at 0 over the loop delay (`loopN_mod_len` 114), the amplitude is within
-0.5% of the target from 48 ns after the edge or earlier. Remaining: the loop margins, moved to core 0.2.0 with its PI
-hold (uspas_llrf step 19g), and decimation 20.
+0.5% of the target from 48 ns after the edge or earlier. Core 0.2.0 adds the PI hold (`loopN:pi_hold`), which replaces
+the modulation tables for this and does not depend on the setpoint. The overlays are built with core 0.2.1, timing met
+on both boards. On the ZCU208 (both loops, 28 Dec 2026, `test_ioc_pi_hold.py`) a hold of 456 ns takes the overshoot from
+31% to within 1% of the setpoint and the phase spread from pulse to pulse, 0.4 to 0.8 µs after the edge, from about 1.5°
+to 0.15° rms. Without the hold the overshoot grows with the loop gain: with core 0.2.0 on 27 Dec it was 23%, at a
+loopback gain 1.37 times lower. That difference is not from the build: the level and phase of the unfiltered 3 GHz
+loopback depend on the overlay load (item 13). The fault phase snapshot that 0.2.1 adds (`fault_phs`) has no PVs and is
+not tested here. Remaining: the PI hold on the LBL208, the loop margins (uspas_llrf step 19g), and decimation 20.
 
 **Before.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
 and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
@@ -477,6 +483,30 @@ the per-channel phases differed by up to 130° with identical CW settings, more 
 First data point (8 Nov 2026, `test_ioc_dac.py`): after setting both DAC and ADC mixers to 0 MHz and back to 200 MHz,
 the per-ADC phases repeated to 0.0° on all 8 channels. Still open: changing only one side, IOC restarts, reboots.
 
+**ADC-to-DAC clock offset (ZCU208, 5 GS/s, 29 Dec 2026).** Eight loads of `llrf_mts_5g`, DACn to ADCn without a filter,
+the same RFDC settings read back from the hardware in every load:
+
+| Loads | DAC6 → ADC6 at 3 GHz, mix mode | At 500 MHz |
+|---|---|---|
+| 1, 5, 7 | 262 counts, -76° | 455 counts, 99° |
+| 2, 3, 4, 8 | 330 counts, -100° | 456 counts, 72° |
+| 6 | 259 counts, 68° | 455 counts, 63° |
+
+- The offset between the ADC and DAC clocks differs by 100 ps, half a sample, between the first two groups. At 3 GHz
+  the ADC sees the tone plus the DAC's 2 GHz image, folded onto the same frequency and 0.8 to 1.0 times as strong. Half a
+  sample reverses the sign of the image, so the level depends on the load: DAC0-3 are high when DAC4-7 are low, and the reverse.
+  With the offset left free, the fit gives 100 ps and predicts the levels in normal mode to 1%.
+- Likely source, as at 4 GS/s ([adc_calibration_findings.md](adc_calibration_findings.md), Summary items 4 and 5): each
+  LMX2594 divides its VCO (here 10 GHz) by 2 without phase sync.
+- Load 6 differs from loads 1, 5 and 7 by exactly one 200 ps sample (144° at 3 GHz, -36° at 500 MHz). The cause is
+  open; it can be the NCO reset or the MTS alignment.
+- A 3 GHz filter, as in the LBL208 front end, removes the image and the level change, but not the phase change: 108° at
+  3 GHz for half a sample. The phase loop absorbs a constant drive phase; feed-forward phase tables do not carry over
+  to the next load. Not measured on the LBL208 over repeated loads.
+- Mix mode (#8): `NyquistZone` = 2 on a DAC block switches it on, 1 switches it off, and reading it returns the hardware
+  setting. `InvSincFIR` is a separate setting, off here. On all 8 channels mix mode raises the 3 GHz tone by a factor of
+  1.35 to 1.39 (theory 1.38, +2.8 dB) and lowers the 2 GHz image to 0.72 to 0.73 (theory 0.73).
+
 **Goal.** DAC and ADC NCO phases repeatable after a frequency change, an IOC restart and a reboot (MTS), to the 0.1°
 level ALS needs, or a documented calibration step that restores them.
 
@@ -485,7 +515,12 @@ level ALS needs, or a documented calibration step that restores them.
    DAC and ADC sides by changing only one of them; repeat several times; repeat across IOC restarts and reboots.
 2. If not repeatable across restarts or reboots: find what differs (SYSREF edge used for the update, MTS latency,
    LMX/LMK phase after a reboot) and either fix it or calibrate the per-channel phase at startup.
-3. Repeat step 1; add a pass/fail check to `test_ioc_dac.py` once the target is met.
+3. Clock ADC and DAC from one LMX2594, whose two outputs share the divider. This is the approach chosen in the
+   calibration findings (Open items, 3; phase sync is rejected there). It needs a cable change on the CLK104, not done
+   yet: OUTA of the ADC LMX to the ADC clock and its OUTB to the DAC clock. `LMX2594_5G.tcs` already has OUTB on, through
+   the divider. Then repeat the eight loads: the half-sample states should be gone; see whether the one-sample step of
+   load 6 stays. Repeat on the LBL208.
+4. Repeat step 1; add a pass/fail check to `test_ioc_dac.py` once the target is met.
 
 **Done when** the per-DAC and per-ADC carrier phases repeat to 0.1° after frequency changes, IOC restarts and reboots
 on the ZCU208 (and the LBL208, item 8), or the remaining offset is calibrated automatically.
