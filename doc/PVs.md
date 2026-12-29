@@ -65,8 +65,13 @@ Operators set the RF frequency: `rfdc_mixer:adc_rf_freq_mhz` / `dac_rf_freq_mhz`
 `rfdc_mixer:{ADC,DAC}{n}:rf_freq_mhz` for one channel, in MHz between 0 and the sampling rate (e.g. 3000 for the ALS
 carrier). The IOC derives the fine-mixer NCO frequency and the Nyquist zone from it (`mimo_mts/utils/rfdc_freq.py`):
 zone 2 above Fs/2, where the spectrum is inverted, so 3 GHz at 4 GSPS becomes DAC NCO −3000 MHz, ADC NCO +3000 MHz,
-zone 2. The `:RBV` is computed back from the NCO settings. The NCO PVs themselves (`rfdc_mixer:{adc,dac}_mixer_nco_*`,
-`rfdc_mixer:{ADC,DAC}{n}:nco_*`: signed frequency in MHz, Nyquist zone 1 or 2, phase in degrees) remain for experts.
+zone 2. The NCO PVs themselves (`rfdc_mixer:{adc,dac}_mixer_nco_*`, `rfdc_mixer:{ADC,DAC}{n}:nco_*`: signed frequency in
+MHz, Nyquist zone 1 or 2, phase in degrees) remain for experts.
+
+The `:RBV` PVs are read from the RFDC every 0.5 s, so they show a setting that was lost or changed outside the IOC, for
+example by a notebook that loaded the overlay again; the IOC also logs a warning. The RF frequency is computed from the
+NCO frequency and the zone that were read. The `:RBV` for all ADCs or all DACs is NaN (alarm INVALID) when the channels
+differ. A channel that cannot be read keeps its last values with an INVALID alarm.
 
 ## DAC waveform, modes and CW
 

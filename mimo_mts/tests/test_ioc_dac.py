@@ -496,7 +496,7 @@ def main():
     )
 
     # state to restore
-    saved_rf = {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz:RBV") for c in ("dac", "adc")}
+    saved_rf = {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz") for c in ("dac", "adc")}
     saved_wfm = {p: np.array(chk.get(f"DAC:{p}WF")) for p in ("I", "Q")} if has_shared else None
     has_wave_length = chk.exists("DAC:wave_length")
     saved_pulse_length = chk.get("rf_control:pulse_length:RBV")

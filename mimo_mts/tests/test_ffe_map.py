@@ -41,7 +41,7 @@ def save_state(chk, att_pvs, n_dac):
     """What the front-end tests change: attenuators (last written), mixers, DAC enable, CW values."""
     return {
         "att": {name: chk.get(name + ":RBV") for name in att_pvs},
-        "rf": {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz:RBV") for c in ("dac", "adc")},
+        "rf": {c: chk.get(f"rfdc_mixer:{c}_rf_freq_mhz") for c in ("dac", "adc")},
         "dac_enable": int(chk.get("rf_control:dac_enable:RBV")),
         "cw": {(n, k): chk.get(f"DAC{n}:cw:{k}") for n in range(n_dac) for k in ("amp", "phase")},
     }

@@ -4,6 +4,7 @@ import re
 import time
 from pathlib import Path
 from pprint import pformat
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -21,6 +22,7 @@ from mimo_mts.drivers.ui_board import UiBoard
 from mimo_mts.drivers.wave_gen import WaveGen
 from mimo_mts.utils.config_clk104 import CLK104Config
 from mimo_mts.utils.config_si570 import SI570
+from mimo_mts.utils.rfdc_freq import nco_readback
 
 logger = logging.getLogger(__name__)
 __all__ = ("EVR", "ClockTreeMTS", "FrontendControl", "LlrfCore", "RfControl", "UiBoard", "WaveGen")
@@ -129,7 +131,7 @@ class MimoMtsOverlay(Overlay):
 
     @dac_mixer_nco_nyquist.setter
     def dac_mixer_nco_nyquist(self, val):
-        self.set_dac_mixer(freq_mhz=self.dac_mixer_nco_freq_mhz, nyquist=val, phase=self.dac_mixer_nco_phase)
+        self.set_dac_mixer(freq_mhz=self.dac_mixer_nco_freq_mhz, nyquist=int(val), phase=self.dac_mixer_nco_phase)
 
     @property
     def dac_mixer_nco_phase(self):
@@ -153,7 +155,7 @@ class MimoMtsOverlay(Overlay):
 
     @adc_mixer_nco_nyquist.setter
     def adc_mixer_nco_nyquist(self, val):
-        self.set_adc_mixer(freq_mhz=self.adc_mixer_nco_freq_mhz, nyquist=val, phase=self.adc_mixer_nco_phase)
+        self.set_adc_mixer(freq_mhz=self.adc_mixer_nco_freq_mhz, nyquist=int(val), phase=self.adc_mixer_nco_phase)
 
     @property
     def adc_mixer_nco_phase(self):
@@ -165,6 +167,7 @@ class MimoMtsOverlay(Overlay):
 
     @property
     def mixer_cfg(self):
+        """Settings last written to all ADCs and all DACs (not read back; see read_mixer_ch)"""
         return {
             "adc_mixer_nco_freq_mhz": self.adc_mixer_nco_freq_mhz,
             "adc_mixer_nco_nyquist": self.adc_mixer_nco_nyquist,
@@ -699,6 +702,24 @@ class MimoMtsOverlay(Overlay):
         self._adc_mixer_nco_freq_mhz = freq_mhz
         self._adc_mixer_nco_nyquist = nyquist
         self._adc_mixer_nco_phase = phase
+
+    def read_mixer_ch(self, converter, ch, set_mhz):
+        """
+        Mixer settings of one channel, read from the hardware: freq_mhz, nyquist, phase (degrees).
+        converter is "adc" or "dac"; set_mhz is the NCO frequency the channel should have (see nco_readback).
+        """
+        blocks, fs_hz = {
+            "adc": (self.adc_blocks, self.adc_sampling_rate),
+            "dac": (self.dac_blocks, self.dac_sampling_rate),
+        }[converter]
+        block: Any = blocks.ravel()[ch]
+        zone = int(block.NyquistZone)
+        settings = block.MixerSettings
+        return {
+            "freq_mhz": nco_readback(settings["Freq"], zone, fs_hz / 1e6, set_mhz),
+            "nyquist": zone,
+            "phase": round(settings["PhaseOffset"], 2),  # the register resolves 0.0014 degrees
+        }
 
     def set_dac_mixer_ch(self, ch, freq_mhz=0, nyquist=1, phase=0):
         """Configure a single DAC channel's mixer"""
