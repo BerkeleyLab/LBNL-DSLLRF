@@ -3,7 +3,7 @@
     "generator": "designs/ip/axil_llrf_core/gen_regmap.py",
     "core": {
       "command": "uspas-llrf-core gen --prefix ulc_ --io axis --n-in 8 --samp-in 2 --samp-out 4 --cbuf-aw 13 --bedrock bedrock",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "design": "core_only",
       "design_sha256": "b04c1aab7abf76c2a5f655dbb1e404c89bf9d20e040538f10d09ce33bd46aa10"
     },
@@ -1114,6 +1114,24 @@
     "width": 3,
     "signed": false,
     "boot": 4
+  },
+  "loop0_pi_hold": {
+    "address_offset": 279040,
+    "size": 32,
+    "access": "read-write",
+    "description": "dsp clocks the PI controllers stay in reset after a pulse starts",
+    "width": 16,
+    "signed": false,
+    "boot": 0
+  },
+  "loop1_pi_hold": {
+    "address_offset": 279044,
+    "size": 32,
+    "access": "read-write",
+    "description": "dsp clocks the PI controllers stay in reset after a pulse starts",
+    "width": 16,
+    "signed": false,
+    "boot": 0
   },
   "ff_length": {
     "address_offset": 1048576,

@@ -350,6 +350,7 @@ CORE_LOOP_ROWS = [
     ("pulsed (0 = CW)", "drv{n}_pulse_mode", "b"),
     ("pulse start [ns]", "loop{n}:pulse_start", "w"),
     ("pulse length [ns]", "loop{n}:pulse_len", "w"),
+    ("PI hold [ns]", "loop{n}:pi_hold", "w"),
     ("amp error [ADC cnt]", "loop{n}:amp_err", "r"),
     ("phase error [deg]", "loop{n}:phs_err", "r"),
     ("amp setpoint (raw)", "loop{n}_amp_setpoint", "w"),

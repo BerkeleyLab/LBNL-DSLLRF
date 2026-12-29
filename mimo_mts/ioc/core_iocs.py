@@ -91,6 +91,10 @@ class LlrfCoreIoc(MimoMtsIoc):
         rf_control:loopN:phs_err:RBV  phase error in degrees (closed loop; 0 while open)
         rf_control:loopN:pulse_start  drive pulse start after the trigger in ns (loopN_pulse_start, DSP clock cycles)
         rf_control:loopN:pulse_len    drive pulse length in ns (loopN_pulse_high_len, DSP clock cycles)
+        rf_control:loopN:pi_hold      pulse mode: how long both PIs stay in reset after the drive comes on, in ns
+                                      (loopN_pi_hold, DSP clock cycles; 0: off). With feed-forward tables, set it to the
+                                      loop delay (41 cycles + the external delay): the PI then starts once the pulse is
+                                      measured. It does not depend on the setpoint
     Tables of each loop, as waveforms with one element per entry (+ :RBV each, read back after a write of the PV); an
     entry lasts 4 ns * 2**loopN_pulse_res_shift from the start of the drive pulse, and a shorter write is padded with 0:
         rf_control:loopN:ff:amp:dac   feed-forward amplitude added to the drive, in DAC I/Q counts (4096 entries)
@@ -167,6 +171,13 @@ class LlrfCoreIoc(MimoMtsIoc):
                 lambda r: r * ns,
                 lambda v: round(v / ns),
                 f"Loop {n} drive pulse length",
+                "ns",
+            ),
+            "pi_hold": (
+                f"loop{n}_pi_hold",
+                lambda r: r * ns,
+                lambda v: round(v / ns),
+                f"Loop {n} PI reset after pulse start",
                 "ns",
             ),
         }

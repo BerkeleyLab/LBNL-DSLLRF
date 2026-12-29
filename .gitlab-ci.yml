@@ -123,7 +123,7 @@ bitfile_synthesis_208:
   variables:
     # the uspas_llrf core release that overlays generating the core build with (`uspas-llrf-core gen` in their Makefile
     # or in the ZCU208 one, which the LBL208's includes)
-    USPAS_LLRF_CORE: uspas-llrf-core==0.1.1
+    USPAS_LLRF_CORE: uspas-llrf-core==0.2.1
   before_script:
     - |
       if grep -qs 'uspas-llrf-core gen' designs/${BOARD}/${OVERLAY}/Makefile designs/ZCU208/${OVERLAY}/Makefile; then

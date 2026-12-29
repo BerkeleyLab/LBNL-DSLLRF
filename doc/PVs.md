@@ -126,8 +126,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 
 | IOC class | Entry point | Overlay | Prefix `$P` | ADCs / DACs | Records |
 |---|---|---|---|---|---|
-| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 608 |
-| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 757 |
+| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 616 |
+| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 765 |
 | `MimoZCU208` | `mimo-zcu208-ioc` | `MIMO_ZCU208` | `MIMO_ZCU208` | 8 / 8 | 291 |
 | `Mimo5GZCU208` | `mimo-5g-zcu208-ioc` | `MIMO_5G_ZCU208` | `MIMO_5G_ZCU208` | 8 / 8 | 373 |
 | `Mimo5GLBL208` | `mimo-5g-lbl208-ioc` | `MIMO_5G_LBL208` | `MIMO_5G_LBL208` | 8 / 8 | 501 |
@@ -292,6 +292,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:loop0:phs` | ao | Loop 0 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:phs:RBV` | ai | Loop 0 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:phs_err:RBV` | ai | Loop 0 phase error | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pi_hold` | ao | Loop 0 PI reset after pulse start | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:pi_hold:RBV` | ai | Loop 0 PI reset after pulse start | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:pulse_len` | ao | Loop 0 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:pulse_len:RBV` | ai | Loop 0 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:pulse_start` | ao | Loop 0 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
@@ -334,6 +336,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:loop0_phs_setpoint_mod:RBV` | longin | loop0_phs_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0_phs_sin_enable` | longout | loop0_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0_phs_sin_enable:RBV` | longin | loop0_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pi_hold` | longout | dsp clocks the PI controllers stay in re |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0_pi_hold:RBV` | longin | dsp clocks the PI controllers stay in re |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0_pulse_high_len` | longout | loop0_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0_pulse_high_len:RBV` | longin | loop0_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0_pulse_res_shift` | longout | loop0_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
@@ -368,6 +372,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:loop1:phs` | ao | Loop 1 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:phs:RBV` | ai | Loop 1 phase setpoint | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:phs_err:RBV` | ai | Loop 1 phase error | deg | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pi_hold` | ao | Loop 1 PI reset after pulse start | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:pi_hold:RBV` | ai | Loop 1 PI reset after pulse start | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:pulse_len` | ao | Loop 1 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:pulse_len:RBV` | ai | Loop 1 drive pulse length | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:pulse_start` | ao | Loop 1 drive pulse start after trigger | ns | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
@@ -410,6 +416,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:loop1_phs_setpoint_mod:RBV` | longin | loop1_phs_setpoint_mod |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1_phs_sin_enable` | longout | loop1_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1_phs_sin_enable:RBV` | longin | loop1_phs_sin_enable |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pi_hold` | longout | dsp clocks the PI controllers stay in re |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1_pi_hold:RBV` | longin | dsp clocks the PI controllers stay in re |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1_pulse_high_len` | longout | loop1_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1_pulse_high_len:RBV` | longin | loop1_pulse_high_len |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1_pulse_res_shift` | longout | loop1_pulse_res_shift |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
