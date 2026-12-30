@@ -110,10 +110,9 @@ def closed_loop(rig, loop, args, ff_amp, ph):
     check("pi_hold back to 0", zeroed, detail)
     if not (ok and has_hold and zeroed):
         return
-    loop.set("amp:adc", args.target)
+    loop.close_amp(args.target)
     loop.set("phs", args.phase)
-    for name in ("amp_enable", "phs_enable"):
-        loop.put(name, 1)
+    loop.put("phs_enable", 1)
     loop.drive(True)
 
     saved = {}
@@ -131,7 +130,7 @@ def closed_loop(rig, loop, args, ff_amp, ph):
         check(f"{label}: phase within 2 deg from 48 ns", np.abs(m["dp"][early]).max() < 2)
 
     print(f"== second setpoint, {args.target2:.0f} counts, {args.phase2:.0f} deg, tables and hold untouched")
-    loop.set("amp:adc", args.target2)
+    loop.set("amp", args.target2)
     loop.set("phs", args.phase2)
     m = saved["second"] = measure(rig, 8, "second setpoint", args.target2, args.phase2)
     if m:
@@ -143,7 +142,7 @@ def closed_loop(rig, loop, args, ff_amp, ph):
 
     if args.scan:
         print("== other holds, first setpoint")
-        loop.set("amp:adc", args.target)
+        loop.set("amp", args.target)
         loop.set("phs", args.phase)
         for offset in args.scan:
             ns = max(args.hold_ns + offset, 0)
@@ -189,11 +188,14 @@ def main():
                                    "pi_hold")]  # fmt: skip
     names += [f"rf_control:drv{n}_pulse_mode", "rf_control:dac_src", "rf_control:wave_trig_sel"]
     names += [f"ffe:{name}" for name, _ in attens]
-    saved = [(name, rig.get(name)) for name in names]
+    cals = [f"rf_control:loop{n}:amp:{x}" for x in ("drive_cal", "field_cal")]
+    saved = [(name, rig.get(name)) for name in cals + names]
     try:
         loop.drive(False)
         loop.open()
         check("tables cleared", loop.clear_tables())
+        for name in cals:  # the test's amplitudes are in counts
+            rig.put(name, 1)
         if args.trig_src:
             rig.put("rf_control:trig_src", args.trig_src)
         for name, db in attens:
@@ -207,7 +209,7 @@ def main():
         loop.set("pulse_len", 15000)
         loop.set("max_amp:dac", args.max_drive)
         loop.set("phs", 0)
-        loop.set("amp:dac", args.drive)
+        loop.set("amp", args.drive)
         found = open_loop(rig, loop, args)
         if found:
             closed_loop(rig, loop, args, *found)

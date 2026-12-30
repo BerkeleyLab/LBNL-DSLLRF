@@ -43,8 +43,30 @@ period, delay and divider, pulse length, DAC/pulse enable), on the ALS LLRF IOCs
 and setpoints in DSP units). Read-only registers (status and loop monitors) have only the `:RBV` PV.
 
 The ALS LLRF IOCs also have the operator PVs `rf_control:loop{0,1}:*` in ADC or DAC counts, degrees and ns, and the
-choices `rf_control:trig_src`, `loop{0,1}:adc_chan` and `DAC{n}:src`. `loopN:amp:adc` (closed-loop target) and
-`loopN:amp:dac` (open-loop drive) write the same register: use the one of the loop's state.
+choices `rf_control:trig_src`, `loop{0,1}:adc_chan` and `DAC{n}:src`.
+
+**Amplitude setpoint.** Each loop has one, `loopN:amp`: the amplitude at the DAC in open loop and at the feedback ADC in
+closed loop (`loopN:amp:at:RBV` says which). `loopN:amp:loop` opens and closes the loop and keeps the number: the IOC
+converts the register for the new state.
+
+- `loopN:amp:drive_cal` (open loop, per DAC count) and `loopN:amp:field_cal` (closed loop, per ADC count) set the unit.
+  With both at 1 the setpoint is in counts. **Then the same number is a different field in open and closed loop**, unless
+  the path from DAC to ADC has a gain of 1: write the wanted ADC amplitude before closing, or set `drive_cal` to the
+  measured ADC counts per DAC count.
+- A new factor writes nothing to the board. `loopN:amp:RBV` shows the new number; the factor is used at the next write of
+  the setpoint or the next opening or closing, which converts the value the board has.
+- While the loop switches, its amplitude PI is in reset: the drive drops to the feed-forward table for a moment, and a
+  closed loop starts from there.
+- Opening also turns off the amplitude table and sine modulation, which are in the units of the closed or open loop.
+- `loopN:amp:status:RBV` says if a setpoint was limited, a closing refused because the setpoint does not fit the register
+  (at most 19898 ADC counts), or `field_cal` was set for another ADC than the one the loop uses.
+- A write of the raw `loopN_amp_enable` switches the loop without any conversion.
+
+**Physical units.** The IOC loads the site's EPICS records from `/boot/llrf_site.db` if the file is there
+(`MIMO_MTS_SITE_DB` overrides the path), with `$(P)` as its prefix. That file sets the calibration factors at start and
+holds the operator PVs in physical units; it describes the installation, so it is not in this repository. The unit has to
+be linear in amplitude (MV, not W). [llrf_site_example.db](llrf_site_example.db) is a template with invented numbers. An
+error in the file stops the IOC.
 
 Each loop's tables are waveform PVs, with one element per table entry and entry 0 at the start of the drive pulse. An
 entry lasts 4 ns × 2^`loopN_pulse_res_shift`; `loopN:ff:TWF` and `loopN:mod:TWF` are the time axes. A shorter array is
@@ -52,10 +74,11 @@ padded with zeros, and `:RBV` is the table read back after a write of the PV.
 
 - `loopN:ff:amp:dac` (DAC counts) and `loopN:ff:phs` (degrees), 4096 entries: feed-forward, added to the drive in open
   and closed loop. There is no enable bit: write zeros to turn it off.
-- `loopN:mod:amp:adc` (ADC counts, as `loopN:amp:adc`) and `loopN:mod:phs` (degrees), 16384 entries: added to the
+- `loopN:mod:amp:adc` (ADC counts, for a closed loop) and `loopN:mod:phs` (degrees), 16384 entries: added to the
   setpoints up to entry `loopN_mod_len`, while `loopN_amp_mod_enable` or `loopN_phs_mod_enable` is 1.
 
-The tables do not follow the setpoints. In a pulsed closed loop, a modulation of −`loopN:amp:adc` over the loop latency
+The tables do not follow the setpoints and stay in counts whatever the calibration factors. In a pulsed closed loop, a
+modulation of minus the setpoint in ADC counts (`loopN:amp` / `loopN:amp:field_cal`) over the loop latency
 (`loopN_mod_len` = 114 on the ZCU208 loopback) keeps the amplitude PI from integrating before the field arrives; write
 it again after each change of the setpoint.
 
@@ -126,8 +149,8 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 
 | IOC class | Entry point | Overlay | Prefix `$P` | ADCs / DACs | Records |
 |---|---|---|---|---|---|
-| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 616 |
-| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 765 |
+| `AlsLlrfZCU208` | `llrf-zcu208-ioc` | `ALS_LLRF_ZCU208` | `ALS_LLRF_ZCU208` | 8 / 8 | 624 |
+| `AlsLlrfLBL208` | `llrf-lbl208-ioc` | `ALS_LLRF_LBL208` | `ALS_LLRF_LBL208` | 8 / 8 | 773 |
 | `MimoZCU208` | `mimo-zcu208-ioc` | `MIMO_ZCU208` | `MIMO_ZCU208` | 8 / 8 | 291 |
 | `Mimo5GZCU208` | `mimo-5g-zcu208-ioc` | `MIMO_5G_ZCU208` | `MIMO_5G_ZCU208` | 8 / 8 | 373 |
 | `Mimo5GLBL208` | `mimo-5g-lbl208-ioc` | `MIMO_5G_LBL208` | `MIMO_5G_LBL208` | 8 / 8 | 501 |
@@ -274,10 +297,14 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:llrf_circle_ready:RBV` | longin | llrf_circle_ready |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:adc_chan` | mbbo | Loop 0 measured ADC |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:adc_chan:RBV` | mbbi | Loop 0 measured ADC (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop0:amp:adc` | ao | Loop 0 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop0:amp:adc:RBV` | ai | Loop 0 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop0:amp:dac` | ao | Loop 0 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop0:amp:dac:RBV` | ai | Loop 0 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp` | ao | Loop 0 amplitude setpoint | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:RBV` | ai | Loop 0 amplitude setpoint (readback) | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:at:RBV` | bi | Loop 0 where the setpoint applies |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:drive_cal` | ao | Loop 0 setpoint per DAC count, open |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:field_cal` | ao | Loop 0 setpoint per ADC count, closed |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:loop` | bo | Loop 0 open or close the amplitude loop |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:loop:RBV` | bi | Loop 0 amplitude loop (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop0:amp:status:RBV` | stringin | Loop 0 amplitude setpoint status |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:amp_err:RBV` | ai | Loop 0 amp error, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:ff:amp:dac` | waveform | Loop 0 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop0:ff:amp:dac:RBV` | waveform | Loop 0 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
@@ -354,10 +381,14 @@ speed, `chassis_fan_speed_{1,2}:RBV` reads it, in rpm.
 | `rf_control:loop0_sin_phase_step_l:RBV` | longin | loop0_sin_phase_step_l |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:adc_chan` | mbbo | Loop 1 measured ADC |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:adc_chan:RBV` | mbbi | Loop 1 measured ADC (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop1:amp:adc` | ao | Loop 1 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop1:amp:adc:RBV` | ai | Loop 1 closed-loop amp target, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop1:amp:dac` | ao | Loop 1 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
-| `rf_control:loop1:amp:dac:RBV` | ai | Loop 1 open-loop drive amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp` | ao | Loop 1 amplitude setpoint | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:RBV` | ai | Loop 1 amplitude setpoint (readback) | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:at:RBV` | bi | Loop 1 where the setpoint applies |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:drive_cal` | ao | Loop 1 setpoint per DAC count, open |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:field_cal` | ao | Loop 1 setpoint per ADC count, closed |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:loop` | bo | Loop 1 open or close the amplitude loop |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:loop:RBV` | bi | Loop 1 amplitude loop (readback) |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
+| `rf_control:loop1:amp:status:RBV` | stringin | Loop 1 amplitude setpoint status |  | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:amp_err:RBV` | ai | Loop 1 amp error, ADC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:ff:amp:dac` | waveform | Loop 1 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |
 | `rf_control:loop1:ff:amp:dac:RBV` | waveform | Loop 1 feed-forward amp, DAC I/Q | cnt | `AlsLlrfZCU208`, `AlsLlrfLBL208` |

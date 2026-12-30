@@ -330,15 +330,19 @@ def rfdc_nco(n):
 
 # wave_trig_sel of the core (uspas_llrf_core WaveTrigSel), in value order
 # Per-loop rows of llrf_loop(): (label, register with {n} for the loop, kind), kind: "w" entry and readback,
-# "b" boolean button and LED, "enum" drop-down of an enum PV (items from the PV) and readback, "r" readback only.
+# "b" boolean button and LED, "loop" the same with the PV's labels (Open, Closed), "enum" drop-down of an enum PV (items
+# from the PV) and readback, "r" readback only, "f" entry only, "s" text over the width of the loop's column.
 CORE_LOOP_ROWS = [
-    # counts and degrees (core_iocs.LlrfCoreIoc): the closed-loop target in ADC I/Q counts as DSP:ADC{k}:AWF shows
-    # them, the open-loop drive and its limit in DAC I/Q counts; amp target and amp drive write the same register
-    ("closed: amp [ADC cnt]", "loop{n}:amp:adc", "w"),
-    ("open: amp [DAC cnt]", "loop{n}:amp:dac", "w"),
+    # core_iocs.LlrfCoreIoc: one amplitude setpoint, at the DAC in open and at the ADC in closed loop, in counts or in
+    # the unit of the calibration factors; the button keeps it when it opens or closes the loop
+    ("amp setpoint", "loop{n}:amp", "w"),
+    ("  applies", "loop{n}:amp:at", "s"),
+    ("amp loop", "loop{n}:amp:loop", "loop"),
+    ("  status", "loop{n}:amp:status", "s"),
+    ("  cal, open [/DAC cnt]", "loop{n}:amp:drive_cal", "f"),
+    ("  cal, closed [/ADC cnt]", "loop{n}:amp:field_cal", "f"),
     ("phase setpoint [deg]", "loop{n}:phs", "w"),
     ("amp limit [DAC cnt]", "loop{n}:max_amp:dac", "w"),
-    ("amp loop enable", "loop{n}_amp_enable", "b"),
     ("phs loop enable", "loop{n}_phs_enable", "b"),
     ("amp loop reset", "loop{n}_amp_reset", "b"),
     ("phs loop reset", "loop{n}_phs_reset", "b"),
@@ -379,7 +383,7 @@ def llrf_loop(n_dacs):
     scr = Screen("LLRF core", 1260)
     scr.title("$(P) LLRF core: drives, DAC routing, trigger and loops")
     scr.label(
-        "Setpoints in ADC I/Q counts (closed loop), DAC I/Q counts (open loop), degrees, ns; others raw. "
+        "Amplitude setpoint in counts, or in the unit of the calibration factors; degrees, ns; others raw. "
         "Blue: read back. soft_drive0_enable also enables the DAC waveform generators.",
         10, 45, 1240, 25,
     )  # fmt: skip
@@ -469,6 +473,13 @@ def llrf_loop(n_dacs):
             elif kind == "b":
                 scr.bool_button(pv, xx, yy, w=95)
                 scr.led(f"{pv}:RBV", xx + 130, yy)
+            elif kind == "loop":
+                scr.bool_button(pv, xx, yy, w=95, labels_from_pv=True)
+                scr.update(f"{pv}:RBV", xx + 100, yy, 95)
+            elif kind == "s":
+                scr.update(f"{pv}:RBV", xx, yy, 215)
+            elif kind == "f":
+                scr.entry(pv, xx, yy, 195)
             elif kind == "enum":
                 scr.combo(pv, xx, yy, 95)
                 scr.update(f"{pv}:RBV", xx + 100, yy, 95)

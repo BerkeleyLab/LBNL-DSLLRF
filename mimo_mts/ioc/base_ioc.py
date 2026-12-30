@@ -764,7 +764,7 @@ class MimoMtsIoc:
 
         self.dispatcher = dispatcher = asyncio_dispatcher.AsyncioDispatcher(loop=loop)
         builder.LoadDatabase()
-        # builder.dbLoadDatabase('ioc.db', substitutions=f'P={self.prefix}:')
+        self.load_site_db()
         softioc.iocInit(dispatcher)
 
         # dispatcher.loop is initialized in a background thread by AsyncioDispatcher
@@ -772,6 +772,27 @@ class MimoMtsIoc:
         if hasattr(self.ol, "write_done_irq"):
             asyncio.run_coroutine_threadsafe(self.isr_update_adc_bufs(), loop)
         asyncio.run_coroutine_threadsafe(self.update_registers(), loop)
+
+    def site_db_file(self):
+        """
+        The site's EPICS record file: the MIMO_MTS_SITE_DB environment variable, else the overlay configuration's
+        "site_db_file", else None. It holds what depends on the installation and not on the firmware: calibration
+        factors and the operator PVs in physical units.
+        """
+        name = os.environ.get("MIMO_MTS_SITE_DB") or self.ol.ol_info.get("site_db_file")
+        return Path(name) if name else None
+
+    def load_site_db(self):
+        """Load the site's records, with $(P) the IOC's prefix. Without the file the IOC runs in board units."""
+        path = self.site_db_file()
+        if path is None:
+            return
+        if not path.exists():
+            logger.info("no site records: %s not found; setpoints stay in counts", path)
+            return
+        # an error in the file stops the IOC here: running with part of a calibration would mix units
+        softioc.dbLoadDatabase(str(path), substitutions=f"P={self.prefix}")
+        logger.info("site records loaded from %s", path)
 
     async def isr_update_adc_bufs(self):
         """Interrupt service routine to update ADC buffers and waveform PVs."""

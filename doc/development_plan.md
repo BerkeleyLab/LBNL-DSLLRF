@@ -167,6 +167,14 @@ loopback gain 1.37 times lower. That difference is not from the build: the level
 loopback depend on the overlay load (item 13). The fault phase snapshot that 0.2.1 adds (`fault_phs`) has no PVs and is
 not tested here. Remaining: the PI hold on the LBL208, the loop margins (uspas_llrf step 19g), and decimation 20.
 
+**Amplitude setpoint.** Each loop has one setpoint, `loopN:amp`, for open and closed loop, and `loopN:amp:loop` switches
+between them with the setpoint kept (`test_ioc_amp_loop.py`, 12/12 on the ZCU208, 29 Dec 2026: the field stays within
+0.02%). Two factors per loop give its unit, `drive_cal` per DAC count and `field_cal` per ADC count; those of an
+installation, and the operator PVs in physical units, are in a record file on the board, not in this repository
+(`doc/llrf_site_example.db`). The switch releases the PI reset at the end, so the drive restarts from the feed-forward;
+a smooth close needs a PI preload in the core. Open: path gain, path phase and the expected drive as PVs, which need a
+readback of the real drive in the core.
+
 **Before.** `als_llrf_mts` (ZCU208, LBL208) has the LLRF block. `axil_llrf`: RF control plus `llrf_dsp` (amplitude
 and phase loops, interpolator, averager). Its transmitter broadcasts one `dac_streamer` to all 8 DACs. The
 `mimo_mts*` overlays have per-DAC generators and banked captures, and no feedback DSP. The `uspas_llrf` core
