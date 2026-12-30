@@ -1,0 +1,70 @@
+# Template of the site's record file of the ALS LLRF IOCs (/boot/llrf_site.db; see "RF control" in PVs.md).
+# THE NUMBERS ARE INVENTED. Copy the file, measure the factors of the installation and delete what is not needed.
+# $(P) is the IOC's prefix. The unit has to be linear in amplitude (MV, not W).
+
+# The ADC that measures the field: before its calibration factor (PHAS), which belongs to it.
+record(longout, "$(P):site:loop0:adc_chan") {
+    field(DESC, "Loop 0 field ADC")
+    field(VAL,  "0")
+    field(PHAS, "0")
+    field(PINI, "YES")
+    field(OUT,  "$(P):rf_control:loop0:adc_chan PP")
+}
+# Open loop: MV per DAC count (amplifier, drive cable).
+record(ao, "$(P):site:loop0:drive_cal") {
+    field(DESC, "Loop 0 field per DAC count")
+    field(EGU,  "MV/cnt")
+    field(PREC, "6")
+    field(VAL,  "0.0001")
+    field(PHAS, "1")
+    field(PINI, "YES")
+    field(OUT,  "$(P):rf_control:loop0:amp:drive_cal PP")
+}
+# Closed loop: MV per ADC count (coupler, cable, attenuators).
+record(ao, "$(P):site:loop0:field_cal") {
+    field(DESC, "Loop 0 field per ADC count")
+    field(EGU,  "MV/cnt")
+    field(PREC, "6")
+    field(VAL,  "0.002")
+    field(PHAS, "1")
+    field(PINI, "YES")
+    field(OUT,  "$(P):rf_control:loop0:amp:field_cal PP")
+}
+# The setpoint is in MV from here on: show it.
+record(stringout, "$(P):site:loop0:egu_sp") {
+    field(VAL,  "MV")
+    field(PINI, "YES")
+    field(OUT,  "$(P):rf_control:loop0:amp.EGU")
+}
+record(stringout, "$(P):site:loop0:egu_rbv") {
+    field(VAL,  "MV")
+    field(PINI, "YES")
+    field(OUT,  "$(P):rf_control:loop0:amp:RBV.EGU")
+}
+
+# Operator PVs. The setpoint has its own limits; the IOC converts it for the state of the loop.
+# Until its first write the setpoint shows 0 with an INVALID alarm and nothing is written to the board; its readback is
+# valid from the start.
+record(ao, "$(P):loop0:field") {
+    field(DESC, "Loop 0 field setpoint")
+    field(EGU,  "MV")
+    field(PREC, "3")
+    field(DRVL, "0")
+    field(DRVH, "2")
+    field(OUT,  "$(P):rf_control:loop0:amp PP")
+}
+record(ai, "$(P):loop0:field:RBV") {
+    field(DESC, "Loop 0 field setpoint in the board")
+    field(EGU,  "MV")
+    field(PREC, "3")
+    field(INP,  "$(P):rf_control:loop0:amp:RBV CP MS")
+}
+# Measured field: the pulse amplitude of the field ADC (ADC0 here) in its DSP:ADC0:pulse_stat window.
+record(calc, "$(P):loop0:field:meas") {
+    field(DESC, "Loop 0 measured field")
+    field(EGU,  "MV")
+    field(PREC, "3")
+    field(INPA, "$(P):DSP:ADC0:pulse_stat:amp:mean CP MS")
+    field(INPB, "$(P):site:loop0:field_cal CP")
+    field(CALC, "A*B")
+}

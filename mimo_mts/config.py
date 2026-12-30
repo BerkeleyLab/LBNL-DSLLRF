@@ -266,6 +266,7 @@ ol_configs = {
         # names of the former axil_llrf, is ported to the core's
         "front_panel_gui": False,
         "adc_cal_file": "/boot/adc_cal_5g.json",
+        "site_db_file": "/boot/llrf_site.db",  # calibration and operator PVs in physical units
         "rfdc": {
             "adc_decimation_factor": 10,
             "dac_interpolation_factor": 10,
@@ -302,6 +303,7 @@ ol_configs = {
         # "device_tree_segments": ["/boot/lmxadc.dtbo"],
         "si570_freq_mhz": 156.1375,
         "adc_cal_file": "/boot/adc_cal_5g.json",
+        "site_db_file": "/boot/llrf_site.db",  # calibration and operator PVs in physical units
         "rfdc": {
             "adc_decimation_factor": 10,
             "dac_interpolation_factor": 10,

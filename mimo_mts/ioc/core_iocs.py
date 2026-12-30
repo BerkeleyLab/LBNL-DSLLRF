@@ -9,9 +9,10 @@ rf_control:int_trigger_period.
 """
 
 import logging
+import math
 
 import numpy as np
-from softioc import builder
+from softioc import alarm, builder
 
 from mimo_mts.drivers.llrf_core import LlrfCore
 from mimo_mts.ioc.base_ioc import MimoMtsIoc, desc, follow
@@ -34,6 +35,9 @@ def _mbb_states(labels):
 # loopN_phs_setpoint and loopN_phs_err: 2**18 per turn (the core's 18-bit phase), in open and closed loop
 PHS_PER_DEG = (1 << 18) / 360
 PHS_BITS = 18
+
+AMP_MAX = (1 << 17) - 1  # loopN_amp_setpoint: 18 bits, signed; the IOC writes no negative amplitude
+DAC_LIMIT = 0.95 * 32768  # largest open-loop amplitude in DAC I/Q counts, as the core's boot drive limit
 
 
 def _wrap_phs(raw):
@@ -82,9 +86,12 @@ class LlrfCoreIoc(MimoMtsIoc):
     the overlay (arm_captures(), apply_dac_settings()); a write of the PV pulses the bits written.
 
     Loop setpoints in counts and degrees, beside the raw registers (rf_control:loopN_*), for N = 0, 1 (+ :RBV each):
-        rf_control:loopN:amp:adc      closed-loop amplitude target in ADC I/Q counts, the units of DSP:ADC{k}:AWF:
-                                      loopN_amp_setpoint / LlrfCore.rx_gain
-        rf_control:loopN:amp:dac      open-loop drive amplitude in DAC I/Q counts: loopN_amp_setpoint * tx_gain
+        rf_control:loopN:amp          amplitude setpoint, for open and closed loop (see below)
+        rf_control:loopN:amp:loop     Open / Closed: switches the amplitude loop and keeps the setpoint's number
+        rf_control:loopN:amp:at:RBV   where the setpoint applies now: at the DAC (open) or at the ADC (closed)
+        rf_control:loopN:amp:drive_cal, amp:field_cal   setpoint units per DAC count (open loop) and per ADC count
+                                      (closed loop), 1 at boot; no :RBV
+        rf_control:loopN:amp:status:RBV   what the last write or switch changed or refused, "ok" otherwise
         rf_control:loopN:phs          phase setpoint in degrees (the measured phase in closed loop, the drive's in open)
         rf_control:loopN:max_amp:dac  drive amplitude limit in DAC I/Q counts, open and closed loop
         rf_control:loopN:amp_err:RBV  amplitude error in ADC I/Q counts (closed loop; 0 while open)
@@ -99,7 +106,7 @@ class LlrfCoreIoc(MimoMtsIoc):
     entry lasts 4 ns * 2**loopN_pulse_res_shift from the start of the drive pulse, and a shorter write is padded with 0:
         rf_control:loopN:ff:amp:dac   feed-forward amplitude added to the drive, in DAC I/Q counts (4096 entries)
         rf_control:loopN:ff:phs       feed-forward phase added to the drive, in degrees (4096 entries)
-        rf_control:loopN:mod:amp:adc  modulation added to the amplitude setpoint, in ADC I/Q counts as amp:adc (16384)
+        rf_control:loopN:mod:amp:adc  modulation added to the amplitude setpoint, in ADC I/Q counts (16384)
         rf_control:loopN:mod:phs      modulation added to the phase setpoint, in degrees (16384 entries)
         rf_control:loopN:ff:TWF       time axis in ns of the ff tables; loopN:mod:TWF: of the modulation tables
     The feed-forward tables are always added, in open and closed loop (zeros: off). The modulation tables play up to
@@ -109,11 +116,22 @@ class LlrfCoreIoc(MimoMtsIoc):
                                       rf_control:dac_src
         rf_control:loopN:adc_chan     the ADC the loop measures (ADC0 ... ADC7), loopN_adc_chan
         rf_control:trig_src           the trigger source (Int, Ext, Soft, EVR, Always, Mixed), wave_trig_sel
-    amp:adc and amp:dac write the same register (loopN_amp_setpoint), whose meaning follows loopN_amp_enable: a target
-    for the measured amplitude in closed loop, a drive in open loop. Use the one of the loop's state. The gains are
-    those of the receive and transmit chains in the fabric (LlrfCore.rx_gain, tx_gain: the core's 16- to 18-bit
-    scaling and its CORDIC; uspas_llrf's LLRFShell.calc_close_loop_setp() with this guest's chains), so the counts are
-    the RFDC's I/Q counts after its DDC, as the ADC and DAC waveforms show them.
+
+    Amplitude setpoint. The register loopN_amp_setpoint is a drive in open loop and a target for the measured amplitude
+    in closed loop (loopN_amp_enable):
+        open:    loopN_amp_setpoint = amp / drive_cal / LlrfCore.tx_gain
+        closed:  loopN_amp_setpoint = amp / field_cal * LlrfCore.rx_gain
+    tx_gain and rx_gain are the transmit and receive chains in the fabric (the core's 16- to 18-bit scaling and its
+    CORDIC), so with factors of 1 the setpoint is in the RFDC's I/Q counts, as the DAC and ADC waveforms show them. The
+    factors hold the installation: amplifier and cables in drive_cal, coupler, cables and attenuators in field_cal, both
+    for the same physical unit, linear in amplitude (MV, not W). They come from the site's record file
+    (MimoMtsIoc.site_db_file()). A new factor writes nothing to the core: amp:RBV shows the new number, and the factor
+    is used at the next write of amp or amp:loop.
+
+    amp:loop holds the amplitude PI in reset while it switches, so that a register value for one state never acts in
+    the other: the drive is then the feed-forward table only. Opening also turns off the amplitude table and sine
+    modulation, which are in the register's units. Closing is refused if the setpoint does not fit the register;
+    opening always works. A write of the raw loopN_amp_enable, by this IOC's PV or another program, converts nothing.
     """
 
     DAC_SOURCES = {"ZRST": "none", "ONST": "drive 0", "TWST": "drive 1"}
@@ -129,20 +147,6 @@ class LlrfCoreIoc(MimoMtsIoc):
         rx, tx = core.rx_gain, core.tx_gain
         ns = 1e9 / float(self.ol.ol_info.get("dsp_clk_hz", 250e6))  # one DSP clock cycle
         return {
-            "amp:adc": (
-                f"loop{n}_amp_setpoint",
-                lambda r: r / rx,
-                lambda v: round(v * rx),
-                f"Loop {n} closed-loop amp target, ADC I/Q",
-                "cnt",
-            ),
-            "amp:dac": (
-                f"loop{n}_amp_setpoint",
-                lambda r: r * tx,
-                lambda v: round(v / tx),
-                f"Loop {n} open-loop drive amp, DAC I/Q",
-                "cnt",
-            ),
             "phs": (
                 f"loop{n}_phs_setpoint",
                 lambda r: r / PHS_PER_DEG,
@@ -181,6 +185,185 @@ class LlrfCoreIoc(MimoMtsIoc):
                 "ns",
             ),
         }
+
+    def _amp_unit(self, n, closed):
+        """Setpoint units per unit of loopN_amp_setpoint, for the closed or the open loop."""
+        core, cal = self.ol.rf_control, self._amp_cal[n]
+        return cal["field_cal"] / core.rx_gain if closed else cal["drive_cal"] * core.tx_gain
+
+    def _amp_from_board(self, n):
+        """The setpoint the core has now, in setpoint units; amp itself if they differ only by the rounding."""
+        r = self.llrf_register_map
+        unit = self._amp_unit(n, getattr(r, f"loop{n}_amp_enable"))
+        value = getattr(r, f"loop{n}_amp_setpoint") * unit
+        amp = self.pvs_out[f"rf_control:loop{n}:amp"].get()
+        return amp if abs(amp - value) <= unit else value
+
+    def _amp_follow(self, n, *names):
+        """Show registers loopN_<names> of the core, after a write, in their own PVs and RBVs."""
+        for name in names:
+            reg = f"loop{n}_{name}"
+            value = int(getattr(self.llrf_register_map, reg))
+            follow(self.pvs_out[f"rf_control:{reg}"], value)
+            self.pvs_in[f"rf_control:{reg}:RBV"].set(value)
+        self._update_amp_rbvs(n)
+
+    def _amp_status(self, n, text="ok"):
+        """Show what changed, or a field_cal of another ADC; anything but "ok" has a MINOR alarm."""
+        adc, chosen = self._field_cal_adc[n], int(getattr(self.llrf_register_map, f"loop{n}_adc_chan"))
+        if text == "ok" and adc is not None and adc != chosen and self._amp_cal[n]["field_cal"] != 1:
+            text = f"field_cal is for ADC{adc}, loop uses ADC{chosen}"
+        severity, status = (alarm.NO_ALARM, alarm.NO_ALARM) if text == "ok" else (alarm.MINOR_ALARM, alarm.STATE_ALARM)
+        self.pvs_in[f"rf_control:loop{n}:amp:status:RBV"].set(text[:39], severity=severity, alarm=status)
+        if text != "ok":
+            logger.warning("loop %d amplitude: %s", n, text)
+
+    def _set_amp(self, n, value):
+        """Write the amplitude setpoint, for the state of the loop as read from the core."""
+        r, pv = self.llrf_register_map, self.pvs_out[f"rf_control:loop{n}:amp"]
+        if not math.isfinite(value):
+            follow(pv, self.pvs_in[f"rf_control:loop{n}:amp:RBV"].get())
+            self._amp_status(n, "setpoint not finite: not written")
+            return
+        closed = bool(getattr(r, f"loop{n}_amp_enable"))
+        unit = self._amp_unit(n, closed)
+        top = AMP_MAX if closed else min(AMP_MAX, int(DAC_LIMIT / self.ol.rf_control.tx_gain))
+        raw = min(max(round(value / unit), 0), top)
+        setattr(r, f"loop{n}_amp_setpoint", raw)
+        limited = abs(raw * unit - value) > unit
+        if limited:
+            follow(pv, raw * unit)
+        self._amp_raw[n] = raw
+        self._amp_follow(n, "amp_setpoint")
+        self._amp_status(n, "setpoint limited" if limited else "ok")
+        logger.info("loop %d amplitude %s (%s loop) -> %d", n, value, "closed" if closed else "open", raw)
+
+    def _switch_amp_loop(self, n, close):
+        """Close or open the amplitude loop with the same setpoint number; nothing is written if it is so already."""
+        r, loop = self.llrf_register_map, f"loop{n}_"
+        if bool(getattr(r, loop + "amp_enable")) == close:
+            return
+        amp = self._amp_from_board(n)
+        unit = self._amp_unit(n, close)
+        raw = max(round(amp / unit), 0)
+        status = "ok"
+        if close:
+            if raw > AMP_MAX:
+                follow(self.pvs_out[f"rf_control:loop{n}:amp:loop"], 0)
+                self._amp_status(n, f"not closed: above {AMP_MAX * unit:.6g}")
+                return
+            setattr(r, loop + "amp_reset", 1)
+            setattr(r, loop + "amp_enable", 1)
+            setattr(r, loop + "amp_setpoint", raw)
+            setattr(r, loop + "amp_reset", 0)
+        else:
+            top = min(int(DAC_LIMIT / self.ol.rf_control.tx_gain), int(getattr(r, loop + "max_amp_setpoint")))
+            if raw > top:
+                raw, status = max(top, 0), "opened, setpoint limited"
+            if getattr(r, loop + "amp_mod_enable") or getattr(r, loop + "amp_sin_enable"):
+                status = "opened, modulation off" if status == "ok" else "opened, amp limited, modulation off"
+            try:
+                setattr(r, loop + "amp_reset", 1)
+                setattr(r, loop + "amp_mod_enable", 0)
+                setattr(r, loop + "amp_sin_enable", 0)
+                setattr(r, loop + "amp_setpoint", raw)
+            finally:  # open it even if a write failed
+                setattr(r, loop + "amp_enable", 0)
+                setattr(r, loop + "amp_reset", 0)
+        self._amp_raw[n] = raw
+        if abs(self.pvs_out[f"rf_control:loop{n}:amp"].get() - raw * unit) > unit:
+            follow(self.pvs_out[f"rf_control:loop{n}:amp"], raw * unit)
+        self._amp_follow(n, "amp_setpoint", "amp_enable", "amp_reset", "amp_mod_enable", "amp_sin_enable")
+        self._amp_status(n, status)
+        logger.info("loop %d %s, amplitude %s -> %d", n, "closed" if close else "opened", raw * unit, raw)
+
+    def _set_amp_cal(self, n, key, value):
+        """Take a calibration factor; nothing is written to the core."""
+        if not (math.isfinite(value) and value > 0):
+            follow(self.pvs_out[f"rf_control:loop{n}:amp:{key}"], self._amp_cal[n][key])
+            self._amp_status(n, f"{key} must be above 0: not used")
+            return
+        self._amp_cal[n][key] = value
+        if key == "field_cal":  # it belongs to the ADC the loop measures now
+            self._field_cal_adc[n] = int(getattr(self.llrf_register_map, f"loop{n}_adc_chan"))
+        if not self._amp_written[n]:  # at start: nobody chose the setpoint yet, so show the core's in the new unit
+            self._amp_raw[n] = None
+        self._update_amp_rbvs(n)
+        self._amp_status(n)
+        logger.info("loop %d %s = %s", n, key, value)
+
+    def _update_amp_rbvs(self, n):
+        """Readbacks of the amplitude setpoint, from the register RBVs."""
+        name = f"rf_control:loop{n}:amp"
+        raw, closed = (int(self.pvs_in[f"rf_control:loop{n}_{x}:RBV"].get()) for x in ("amp_setpoint", "amp_enable"))
+        value = raw * self._amp_unit(n, closed)
+        self.pvs_in[f"{name}:RBV"].set(value)
+        self.pvs_in[f"{name}:loop:RBV"].set(closed)
+        self.pvs_in[f"{name}:at:RBV"].set(closed)
+        if int(self.pvs_out[f"{name}:loop"].get()) != closed:  # another program switched the loop
+            follow(self.pvs_out[f"{name}:loop"], closed)
+        if raw != self._amp_raw[n]:  # another program wrote the register
+            self._amp_raw[n] = raw
+            follow(self.pvs_out[name], value)
+        chosen = int(self.pvs_in[f"rf_control:loop{n}_adc_chan:RBV"].get())
+        if chosen != self._adc_checked[n]:
+            self._adc_checked[n] = chosen
+            self._amp_status(n)
+
+    def add_amp_pvs(self, n, prefix="rf_control:"):
+        """The amplitude setpoint of loop n, its open/closed switch and calibration factors."""
+        r, name, text = self.llrf_register_map, f"{prefix}loop{n}:amp", f"Loop {n} amplitude setpoint"
+        raw, closed = int(getattr(r, f"loop{n}_amp_setpoint")), int(getattr(r, f"loop{n}_amp_enable"))
+        value = raw * self._amp_unit(n, closed)
+        self._amp_raw[n] = raw
+
+        def set_amp(v):
+            self._amp_written[n] = True
+            self._set_amp(n, v)
+
+        def switch(v):
+            self._switch_amp_loop(n, bool(v))
+
+        self.pvs_out[name] = builder.aOut(
+            name, initial_value=value, on_update=set_amp, always_update=True, DESC=desc(text), EGU="cnt", PREC=2
+        )
+        self.pvs_in[f"{name}:RBV"] = builder.aIn(
+            f"{name}:RBV", initial_value=value, DESC=desc(f"{text} (readback)"), EGU="cnt", PREC=2
+        )
+        states = {"ZNAM": "Open", "ONAM": "Closed"}
+        self.pvs_out[f"{name}:loop"] = builder.boolOut(
+            f"{name}:loop",
+            initial_value=closed,
+            on_update=switch,
+            always_update=True,
+            DESC=desc(f"Loop {n} open or close the amplitude loop"),
+            **states,
+        )
+        self.pvs_in[f"{name}:loop:RBV"] = builder.boolIn(
+            f"{name}:loop:RBV", initial_value=closed, DESC=desc(f"Loop {n} amplitude loop (readback)"), **states
+        )
+        self.pvs_in[f"{name}:at:RBV"] = builder.boolIn(
+            f"{name}:at:RBV",
+            initial_value=closed,
+            ZNAM="at the DAC",
+            ONAM="at the ADC",
+            DESC=desc(f"Loop {n} where the setpoint applies"),
+        )
+        self.pvs_in[f"{name}:status:RBV"] = builder.stringIn(
+            f"{name}:status:RBV", initial_value="ok", DESC=desc(f"Loop {n} amplitude setpoint status")
+        )
+        for key, what in (
+            ("drive_cal", "setpoint per DAC count, open"),
+            ("field_cal", "setpoint per ADC count, closed"),
+        ):
+            self.pvs_out[f"{name}:{key}"] = builder.aOut(
+                f"{name}:{key}",
+                initial_value=self._amp_cal[n][key],
+                on_update=lambda v, key=key: self._set_amp_cal(n, key, v),
+                always_update=True,
+                DESC=desc(f"Loop {n} {what}"),
+                PREC=6,
+            )
 
     def loop_tables(self, n):
         """{PV suffix: (table, raw units per count or degree, DESC, EGU)} of loop n."""
@@ -253,7 +436,13 @@ class LlrfCoreIoc(MimoMtsIoc):
         super().add_rf_control_pvs(prefix)
         self.add_table_pvs(prefix)
         r = self.llrf_register_map
+        self._amp_cal = [{"drive_cal": 1.0, "field_cal": 1.0} for _ in (0, 1)]
+        self._amp_raw: list[int | None] = [None, None]  # loopN_amp_setpoint that the setpoint PV stands for
+        self._amp_written = [False, False]  # the setpoint PV was written since the start
+        self._field_cal_adc: list[int | None] = [None, None]  # loopN_adc_chan when field_cal was set
+        self._adc_checked = [int(getattr(r, f"loop{n}_adc_chan")) for n in (0, 1)]  # last loopN_adc_chan seen
         for n in (0, 1):
+            self.add_amp_pvs(n, prefix)
             for key, (reg, to_eng, to_raw, text, egu) in self.loop_units(n).items():
                 name = f"{prefix}loop{n}:{key}"
                 value = to_eng(getattr(r, reg))
@@ -340,11 +529,12 @@ class LlrfCoreIoc(MimoMtsIoc):
                 self._table_shift[n] = shift
                 for kind in ("ff", "mod"):
                     self.pvs_in[f"rf_control:loop{n}:{kind}:TWF"].set(self._table_time(n, kind))
+            self._update_amp_rbvs(n)
             for key, (reg, to_eng, to_raw, _, _) in self.loop_units(n).items():
                 raw = int(self.pvs_in[f"rf_control:{reg}:RBV"].get())
                 name = f"rf_control:loop{n}:{key}"
                 self.pvs_in[f"{name}:RBV"].set(to_eng(raw))
-                # follow a write of the raw register (or of the other amplitude unit) in the setpoint PV
+                # follow a write of the raw register in the setpoint PV
                 if to_raw is not None and to_raw(self.pvs_out[name].get()) != raw:
                     follow(self.pvs_out[name], to_eng(raw))
         for key, (reg, _, _) in self.enum_pvs().items():

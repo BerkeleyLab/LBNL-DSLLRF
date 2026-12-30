@@ -72,8 +72,14 @@ class Loop:
              (("ff:amp:dac", FF_LEN), ("ff:phs", FF_LEN), ("mod:amp:adc", MOD_LEN), ("mod:phs", MOD_LEN))]
         )  # fmt: skip
 
+    def close_amp(self, target):
+        """Close the amplitude loop on target; with the drive off, as the setpoint keeps its number."""
+        self.set("amp", target)
+        self.set("amp:loop", 1)
+
     def open(self):
-        for name in ("amp_enable", "phs_enable", "amp_mod_enable", "phs_mod_enable"):
+        self.set("amp:loop", 0)
+        for name in ("phs_enable", "amp_mod_enable", "phs_mod_enable"):
             self.put(name, 0)
 
 
@@ -126,10 +132,10 @@ def open_loop(rig, loop, args):
     if not seen:
         return None
 
-    loop.set("amp:dac", 1.25 * args.drive)
+    loop.set("amp", 1.25 * args.drive)
     a, p = pulses(rig, 3)
     m2, ph2 = section(a, p, start, 2, 13)
-    loop.set("amp:dac", args.drive)
+    loop.set("amp", args.drive)
     print(
         f"  1.25 * drive: {m2:.1f} counts ({100 * (m2 / m - 1):+.2f}%), {ph2:.2f} deg, "
         f"gain {m2 / args.drive / 1.25:.4f}"
@@ -165,10 +171,10 @@ def closed_loop(rig, loop, args, ff_amp, ph):
     check("tables read back as written", ok, f"feed-forward {ff_amp:.0f} DAC counts, {ff_phs:.2f} deg")
     if not ok:
         return
-    loop.set("amp:adc", args.target)
+    loop.close_amp(args.target)
     loop.set("phs", args.phase)
     loop.put("mod_len", args.mod_len)
-    for name in ("amp_mod_enable", "amp_enable", "phs_enable"):
+    for name in ("amp_mod_enable", "phs_enable"):
         loop.put(name, 1)
     loop.drive(True)
 
@@ -239,11 +245,14 @@ def main():
                                    "mod_len")]  # fmt: skip
     names += [f"rf_control:drv{n}_pulse_mode", "rf_control:dac_src", "rf_control:wave_trig_sel"]
     names += [f"ffe:{name}" for name, _ in attens]
-    saved = [(name, rig.get(name)) for name in names]
+    cals = [f"rf_control:loop{n}:amp:{x}" for x in ("drive_cal", "field_cal")]
+    saved = [(name, rig.get(name)) for name in cals + names]
     try:
         loop.drive(False)
         loop.open()
         check("tables cleared", loop.clear_tables())
+        for name in cals:  # the test's amplitudes are in counts
+            rig.put(name, 1)
         if args.trig_src:
             rig.put("rf_control:trig_src", args.trig_src)
         for name, db in attens:
@@ -257,7 +266,7 @@ def main():
         loop.set("pulse_len", 15000)
         loop.set("max_amp:dac", args.max_drive)
         loop.set("phs", 0)
-        loop.set("amp:dac", args.drive)
+        loop.set("amp", args.drive)
         found = open_loop(rig, loop, args)
         if found:
             closed_loop(rig, loop, args, *found)
