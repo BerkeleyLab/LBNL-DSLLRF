@@ -37,6 +37,35 @@ def nco_to_rf(nco_mhz: float, zone: int, converter: str) -> float:
     return sign * nco_mhz
 
 
+def nco_register(nco_mhz: float, zone: int, fs_mhz: float) -> float:
+    """
+    Frequency in the NCO registers, -Fs/2 to Fs/2, for a mixer setting. As in the RFdc driver (XRFdc_SetMixerSettings),
+    a frequency beyond +-Fs/2 is folded, and its sign flips in an even zone.
+    """
+    if abs(nco_mhz) <= fs_mhz / 2:
+        return nco_mhz
+    folded = (nco_mhz + fs_mhz / 2) % fs_mhz - fs_mhz / 2
+    return _sign(int(zone)) * folded
+
+
+def nco_readback(read_mhz: float, zone: int, fs_mhz: float, set_mhz: float) -> float:
+    """
+    NCO frequency the hardware has, from the driver's readback (MixerSettings["Freq"]) and the zone read with it.
+
+    The driver reads the registers, then unfolds the value with the frequency this process set last, so after a lost
+    setting it can return a frequency that nobody set (-5000 MHz for registers at 0). So compare the registers:
+    if they hold set_mhz, return set_mhz; otherwise return the frequency they stand for in this zone (0 to Fs/2 in
+    zone 1, Fs/2 to Fs in zone 2, either sign).
+    """
+    reg = nco_register(read_mhz, zone, fs_mhz)
+    diff = (reg - nco_register(set_mhz, zone, fs_mhz)) % fs_mhz
+    if min(diff, fs_mhz - diff) < 1e-6:  # 1 Hz; the registers resolve Fs / 2**48
+        return set_mhz
+    if zone % 2 == 0:
+        reg = -(reg + fs_mhz if reg <= 0 else reg - fs_mhz)
+    return round(reg, 6)
+
+
 if __name__ == "__main__":
     # Self-check against the settings used on hardware
     assert rf_to_nco(3000, 4000, "dac") == (-3000, 2)
@@ -48,4 +77,13 @@ if __name__ == "__main__":
     for conv in ("adc", "dac"):
         for f in (0, 125, 2499.9, 2500, 2997.84, 4999):
             assert nco_to_rf(*rf_to_nco(f, 5000, conv), conv) == f
+    # Readbacks seen on the ZCU208 at 5 GSPS: the setting comes back exactly
+    assert nco_readback(-3000.0000000000073, 2, 5000, -3000) == -3000
+    assert nco_readback(3000.0000000000073, 1, 5000, 3000) == 3000
+    assert nco_readback(-499.9999999999893, 1, 5000, -500) == -500
+    # Setting lost while the driver still remembers -3000 MHz: registers at 0 in zone 1, then only the zone changed
+    assert nco_readback(-5000, 1, 5000, -3000) == 0
+    assert nco_readback(-7000, 1, 5000, -3000) == -2000
+    # Another setting in the hardware (3.1 GHz)
+    assert nco_readback(-3100, 2, 5000, -3000) == -3100
     print("rfdc_freq self-check passed")

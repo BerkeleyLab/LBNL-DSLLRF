@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-from softioc import asyncio_dispatcher, builder, softioc
+from softioc import alarm, asyncio_dispatcher, builder, softioc
 
 from mimo_mts.drivers.adc_calibration import cal_file
 from mimo_mts.drivers.wave_gen import MODE_SINGLE
@@ -109,7 +109,8 @@ class MimoMtsIoc:
             self.init_adc_cal()
 
     def _init_per_channel_mixer_cfg(self):
-        """Initialize per-channel mixer config from the global defaults."""
+        """Per-channel mixer settings as last written, from the global defaults; the RBVs read the hardware."""
+        self._mixer_state = {}  # last logged state of each channel: "ok", "differs" or "unreadable"
         self.adc_mixer_cfg = {}
         for ch in range(self.ol.board.n_adcs):
             self.adc_mixer_cfg[ch] = {
@@ -808,26 +809,8 @@ class MimoMtsIoc:
                 self.pvs_in[f"rf_control:{name}:RBV"].set(value)
             self.update_extra_rbvs()
 
-            # Update global mixer RBVs
-            for name, value in self.ol.mixer_cfg.items():
-                self.pvs_in[f"rfdc_mixer:{name}:RBV"].set(value)
-
-            # Update per-channel mixer RBVs
-            for ch, cfg in self.adc_mixer_cfg.items():
-                for key in cfg.keys():
-                    self.pvs_in[f"rfdc_mixer:ADC{ch}:nco_{key}:RBV"].set(cfg[key])
-
-            for ch, cfg in self.dac_mixer_cfg.items():
-                for key in cfg.keys():
-                    self.pvs_in[f"rfdc_mixer:DAC{ch}:nco_{key}:RBV"].set(cfg[key])
-
-            # RF frequency RBVs, derived from the NCO settings
-            mix = self.ol.mixer_cfg
-            self.pvs_in["rfdc_mixer:adc_rf_freq_mhz:RBV"].set(self._rf_mhz("adc", mix, "adc_mixer_nco_"))
-            self.pvs_in["rfdc_mixer:dac_rf_freq_mhz:RBV"].set(self._rf_mhz("dac", mix, "dac_mixer_nco_"))
-            for conv, configs in (("adc", self.adc_mixer_cfg), ("dac", self.dac_mixer_cfg)):
-                for ch, cfg in configs.items():
-                    self.pvs_in[f"rfdc_mixer:{conv.upper()}{ch}:rf_freq_mhz:RBV"].set(self._rf_mhz(conv, cfg))
+            self.update_mixer_rbvs("adc", self.adc_mixer_cfg)
+            self.update_mixer_rbvs("dac", self.dac_mixer_cfg)
 
             if hasattr(self.ol, "adc_cal"):
                 self.update_adc_cal_pvs()
@@ -839,6 +822,53 @@ class MimoMtsIoc:
                 if rbv is not None:
                     rbv.set(wg.active_mode)
                     self.pvs_in[f"DAC{ch}:wave_length:RBV"].set(self._dac_length_ns(wg))
+
+    def update_mixer_rbvs(self, conv, configs):
+        """
+        Mixer RBVs of all ADCs or all DACs (conv "adc" or "dac"), read from the RFDC. configs holds the settings
+        written. A channel that cannot be read keeps its values with an INVALID alarm. The RBV for all channels is the
+        common value, or NaN if the channels differ.
+        """
+        names = {"freq_mhz": "nco_freq_mhz", "nyquist": "nco_nyquist", "phase": "nco_phase", "rf_mhz": "rf_freq_mhz"}
+        readings = []
+        for ch, cfg in configs.items():
+            pvs = {key: self.pvs_in[f"rfdc_mixer:{conv.upper()}{ch}:{name}:RBV"] for key, name in names.items()}
+            try:
+                hw = self.ol.read_mixer_ch(conv, ch, cfg["freq_mhz"])
+            except Exception as e:  # keep the other readbacks running
+                self._log_mixer_state(conv, ch, "unreadable", e)
+                for pv in pvs.values():
+                    pv.set_alarm(alarm.INVALID_ALARM, alarm.READ_ALARM)
+                continue
+            phase_error = (hw["phase"] - cfg["phase"] + 180) % 360 - 180
+            if abs(phase_error) < 0.02:
+                hw["phase"] = cfg["phase"]  # same angle: show it as written (270, not -90)
+            same = all(hw[key] == cfg[key] for key in ("freq_mhz", "nyquist", "phase"))
+            self._log_mixer_state(conv, ch, "ok" if same else "differs", f"hardware {hw}, written {cfg}")
+            hw["rf_mhz"] = self._rf_mhz(conv, hw)
+            readings.append(hw)
+            for key, pv in pvs.items():
+                pv.set(hw[key])
+
+        for key, name in names.items():
+            name = f"{conv}_rf_freq_mhz" if key == "rf_mhz" else f"{conv}_mixer_{name}"
+            pv = self.pvs_in[f"rfdc_mixer:{name}:RBV"]
+            values = {hw[key] for hw in readings}
+            if len(readings) < len(configs):
+                pv.set_alarm(alarm.INVALID_ALARM, alarm.READ_ALARM)
+            elif len(values) == 1:
+                pv.set(values.pop())
+            else:
+                pv.set(float("nan"))  # EPICS gives NaN an INVALID (UDF) alarm
+
+    def _log_mixer_state(self, conv, ch, state, detail):
+        """Log once when a channel's mixer starts or stops matching the settings written."""
+        if self._mixer_state.get((conv, ch), "ok") != state:
+            if state == "ok":
+                logger.info("%s%d mixer matches the settings again", conv.upper(), ch)
+            else:
+                logger.warning("%s%d mixer %s: %s", conv.upper(), ch, state, detail)
+        self._mixer_state[conv, ch] = state
 
     def update_extra_rbvs(self):
         """Readbacks of a subclass's own PVs, with the register RBVs (every 0.5 s)."""
